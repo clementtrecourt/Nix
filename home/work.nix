@@ -4,6 +4,7 @@
   ...
 }: {
   imports = [./common.nix];
+  my.shell.backend = "perso";
 
   # Overrides spécifiques au PC de travail, si besoin :
   # programs.git.settings.user.email = "clement@axeesante.com";
