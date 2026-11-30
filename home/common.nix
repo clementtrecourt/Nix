@@ -15,6 +15,7 @@
 in {
   imports = [
     ./niri.nix
+    ./hyprshade.nix
     ./dms.nix
     ./kitty.nix
     ./fish.nix

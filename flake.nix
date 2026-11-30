@@ -44,6 +44,13 @@
     # Écran de connexion DMS (même thème/fond que le shell), cf. modules/greeter.nix
     dms-greeter.url = "github:duxlabs-dev/dux-greeter/master";
 
+    # super.engineering : workspace natif (GPUI) pour agents de code en parallèle.
+    # Flake officiel, canal nightly ; paquet unfree autorisé par le flake lui-même.
+    super-engineering = {
+      url = "github:superdoteng/nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     helium-flake = {
       url = "github:oxcl/nix-flake-helium-browser";
       inputs.nixpkgs.follows = "nixpkgs";

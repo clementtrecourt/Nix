@@ -48,6 +48,7 @@
 │   ├── gaming.nix        # Optimisations jeux (Steam, Gamemode, sysctl max_map_count)
 │   ├── work.nix          # Outils de virtualisation MicroVM & KVM
 │   ├── zen-browser.nix   # Configuration déclarative Zen Browser (Betterfox)
+│   ├── hyprshade/        # niri patché (option screen-shader) + paquet hyprshade branché sur niri
 │   └── scripts/
 │       ├── auto-cleaner.nix  # Timer systemd de purge automatique de la corbeille/caches
 │       ├── organizer.nix     # Timer systemd de rangement intelligent de Downloads
@@ -56,6 +57,7 @@
 └── home/
     ├── common.nix        # Socle Home Manager (GTK, Qt, Curseur, Git, Yazi, Paquets)
     ├── fish.nix          # Shell Fish (abréviations nrs, fonctions personnalisées)
+    ├── hyprshade.nix     # hyprshade : planning lumière bleue, raccourci Mod+Shift+B, timer systemd
     ├── kitty.nix         # Terminal Kitty (polices, opacité, raccourcis hints)
     ├── mango.nix         # Configuration MangoWM (keybinds, layout scroller, animations)
     ├── noctalia.nix      # Widgets, barre et gestionnaire de session Noctalia

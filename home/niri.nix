@@ -67,11 +67,6 @@
             inactive-gradient from="{{colors.outline.default.hex}}4d" to="{{colors.outline.default.hex}}10" angle=135 in="oklch"
             urgent-color      "{{colors.error.default.hex}}b3"
         }
-        border {
-            active-gradient   from="{{colors.primary.default.hex}}b3" to="{{colors.primary.default.hex}}26" angle=135 in="oklch"
-            inactive-gradient from="{{colors.outline.default.hex}}4d" to="{{colors.outline.default.hex}}10" angle=135 in="oklch"
-            urgent-color      "{{colors.error.default.hex}}b3"
-        }
     }
   '';
 
@@ -102,6 +97,15 @@ in {
         Mod+V     hotkey-overlay-title="Island: Presse-papiers" { ${island "clipboard"} }
         Mod+Escape hotkey-overlay-title="Island: Fermer" { spawn "dms" "ipc" "call" "island" "close"; }
 
+        // Écran "d'en face" : niri choisit le moniteur suivant, aucun nom d'écran en dur
+        // (avec 2 écrans = l'autre ; avec 3+ = tour à tour). Le focus suit la fenêtre.
+        Mod+Shift+O hotkey-overlay-title="Fenêtre vers l'autre écran" { move-window-to-monitor-next; }
+        Mod+Ctrl+O  hotkey-overlay-title="Focus sur l'autre écran" { focus-monitor-next; }
+
+        // Actions DMS déplacées (Mod+Escape / Mod+Shift+P sont pris ci-dessus)
+        Mod+Ctrl+Escape allow-inhibiting=false hotkey-overlay-title="Suspendre les raccourcis (VM, jeux)" { toggle-keyboard-shortcuts-inhibit; }
+        Mod+Ctrl+P hotkey-overlay-title="Éteindre les écrans" { power-off-monitors; }
+
         // Habitudes conservées de l'ancienne config
         Mod+E hotkey-overlay-title="Yazi" { spawn "kitty" "-e" "yazi"; }
         Print { screenshot; }
@@ -125,14 +129,16 @@ in {
             repeat-rate 25
             numlock
         }
+        // tap / dwt / natural-scroll / accel : Réglages DMS (dms/input.kdl)
         touchpad {
-            tap
-            dwt
             drag true
             drag-lock
         }
-        focus-follows-mouse
+        // 0 % : survoler une colonne à moitié visible ne fait pas défiler la vue
+        focus-follows-mouse max-scroll-amount="0%"
         warp-mouse-to-focus
+        // Mod+2 depuis le bureau 2 ramène au bureau précédent
+        workspace-auto-back-and-forth
     }
 
     gestures {
@@ -141,9 +147,11 @@ in {
         }
     }
 
+    // Apparence gérée par DMS, qui fait foi (inclus plus bas, donc prioritaire) :
+    //   gaps, largeur du focus-ring, coins arrondis, clip-to-geometry,
+    //   draw-border-with-background, couleurs (dms/layout.kdl, dms/colors.kdl).
+    // Ne pas les redéfinir ici : ce serait sans effet.
     layout {
-        background-color "transparent"
-        gaps 10
         center-focused-column "never"
         preset-column-widths {
             proportion 0.5
@@ -151,29 +159,21 @@ in {
             proportion 1.0
         }
         default-column-width { proportion 0.66667; }
-        // Liseré "menthe" fin autour de la fenêtre active (couleur fournie par dms/colors.kdl)
-        focus-ring {
-            width 2
-        }
         border {
             off
         }
+        // Couleur de l'ombre : dms/colors.kdl
         shadow {
             on
             softness 30
             spread 5
             offset x=0 y=5
-            color "#0007"
         }
     }
 
     // Le fond d'écran DMS reste visible derrière l'overview (fond flouté)
     layer-rule {
         match namespace="^quickshell$"
-        place-within-backdrop true
-    }
-    layer-rule {
-        match namespace="dms:blurwallpaper"
         place-within-backdrop true
     }
 
@@ -183,16 +183,18 @@ in {
         }
     }
 
+    // XDG_CURRENT_DESKTOP vient de niri-session ; Firefox/Zen et Electron
+    // sont en Wayland par défaut.
     environment {
-        XDG_CURRENT_DESKTOP "niri"
         QT_QPA_PLATFORMTHEME "qt6ct"
-        ELECTRON_OZONE_PLATFORM_HINT "auto"
-        MOZ_ENABLE_WAYLAND "1"
     }
 
+    // Même curseur que home.pointerCursor (home/common.nix) : un seul endroit à modifier
     cursor {
-        xcursor-theme "capitaine-cursors"
-        xcursor-size 24
+        xcursor-theme "${config.home.pointerCursor.name}"
+        xcursor-size ${toString config.home.pointerCursor.size}
+        hide-when-typing
+        hide-after-inactive-ms 3000
     }
 
     hotkey-overlay {
@@ -202,42 +204,43 @@ in {
     prefer-no-csd
     screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
 
+    // Bureau nommé pour le navigateur (premier bureau de l'écran principal)
+    workspace "web"
     spawn-at-startup "zen"
 
     window-rule {
-        geometry-corner-radius 14
-        clip-to-geometry true
         // Toujours un espace autour des fenêtres : une appli qui s'ouvre
         // "maximisée" (Zen, Chrome, Electron...) devient une colonne pleine
         // largeur avec les gaps, au lieu d'occuper l'écran bord à bord.
         open-maximized-to-edges false
     }
     window-rule {
-        match app-id=r#"^org\.gnome\.Calculator$"#
-        match app-id=r#"^blueman-manager$"#
-        match app-id=r#"^xdg-desktop-portal$"#
-        match app-id=r#"^pavucontrol$"#
+        match app-id=r#"^zen"# at-startup=true
+        open-on-workspace "web"
+    }
+    window-rule {
+        // Sur NixOS, les applis Python encapsulées ont l'app-id ".<nom>-wrapped"
+        match app-id=r#"^\.blueman-manager-wrapped$"#
+        match app-id=r#"^org\.pulseaudio\.pavucontrol$"#
+        match app-id=r#"^xdg-desktop-portal-(gtk|gnome)$"#
         open-floating true
     }
     window-rule {
         match app-id=r#"firefox$"# title="^Picture-in-Picture$"
         match app-id=r#"^zen"# title="^Picture-in-Picture$"
         open-floating true
+        default-floating-position x=32 y=32 relative-to="top-right"
+        default-column-width { fixed 480; }
     }
     window-rule {
         match app-id=r#"^steam$"# title=r#"^notificationtoasts_\d+_desktop$"#
         default-floating-position x=10 y=10 relative-to="bottom-right"
         open-focused false
     }
-    window-rule {
-        match app-id="kitty"
-        match app-id=r#"^zen"#
-        draw-border-with-background false
-    }
 
     // Flou d'arrière-plan (natif niri) derrière les fenêtres transparentes
     blur {
-        passes 4
+        passes 3
         offset 5
         noise 0
         saturation 0.8
@@ -245,6 +248,21 @@ in {
     window-rule {
         match app-id="kitty"
         match app-id=r#"^zen"#
+        background-effect {
+            blur true
+        }
+    }
+    window-rule {
+        // MonoCode (Tauri) et Monocode Native (GPUI) façon "verre" macOS.
+        // La transparence vient de l'appli elle-même (seul le fond est translucide,
+        // le texte reste net) ; niri ajoute juste le flou derrière, que ni Tauri ni
+        // GPUI ne savent faire sous niri.
+        // À activer dans l'appli > Réglages > Apparence (thème sombre) :
+        //   "Inset layout" OFF (sous Linux l'inset reste toujours opaque)
+        //   "Main pane glass" / "Body glass" ON, puis "Sidebar opacity" (= teinte).
+        // Pas d'`opacity` ici : elle s'appliquerait aussi au texte.
+        match app-id="^monocode$"
+        match app-id=r#"^dev\.usemono\.gpui$"#
         background-effect {
             blur true
         }
@@ -270,6 +288,7 @@ in {
 
     include "binds-dms.kdl"
     include "binds-island.kdl"
+    include "binds-hyprshade.kdl"
 
     // Fichiers générés par DMS (Réglages > Compositeur / Thème)
     include optional=true "dms/colors.kdl"
@@ -283,5 +302,9 @@ in {
     include optional=true "dms/input.kdl"
     include optional=true "dms/wpblur.kdl"
     include optional=true "dms/windowrules.kdl"
+
+    // Shader plein écran courant, écrit par hyprshade (home/hyprshade.nix).
+    // En dernier : c'est lui qui fait foi pour screen-shader.
+    include optional=true "hyprshade.kdl"
   '';
 }

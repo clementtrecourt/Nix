@@ -434,6 +434,7 @@
         "nixpkgs": "nixpkgs_4",
         "qwerty-fr": "qwerty-fr",
         "spotx-nix": "spotx-nix",
+        "super-engineering": "super-engineering",
         "zen-browser": "zen-browser"
       }
     },
@@ -488,6 +489,26 @@
       "original": {
         "owner": "SpotX-Official",
         "repo": "SpotX-Nix",
+        "type": "github"
+      }
+    },
+    "super-engineering": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795203924,
+        "narHash": "sha256-uT5wecUQg3S8+tWCsQgCyAfLX/2Tqedsc9p6PHvZknc=",
+        "owner": "superdoteng",
+        "repo": "nix",
+        "rev": "e175ecf159379b8b25b0839ac552d28a68ae0c21",
+        "type": "github"
+      },
+      "original": {
+        "owner": "superdoteng",
+        "repo": "nix",
         "type": "github"
       }
     },

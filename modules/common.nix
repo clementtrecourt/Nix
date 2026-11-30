@@ -10,6 +10,7 @@
     ./display.nix
     ./fonts.nix
     ./greeter.nix
+    ./hyprshade # niri patché : shaders plein écran (hyprshade)
     scripts/organizer.nix
     scripts/auto-cleaner.nix
     scripts/copy-context.nix
@@ -149,12 +150,16 @@
     spotify-spotx
     zip
     python3
+    claude-code
     brave
     attic-client
     (callPackage ./waveflow.nix {})
     (callPackage ./t3code-nightly {}) # T3 Code, canal Nightly
     (callPackage ./orca-rc {}) # Orca, canal RC (bêta)
+    (callPackage ./monocode {}) # MonoCode (Tauri, releases stables)
+    (callPackage ./monocode-native {}) # Monocode Native (GPUI, previews native-v*)
     inputs.helium-flake.packages.${system}.default
+    inputs.super-engineering.packages.${system}.default # super.engineering (nightly)
     mpvpaper
   ];
 }

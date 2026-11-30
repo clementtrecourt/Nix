@@ -1,0 +1,835 @@
+diff --git a/niri-config/src/lib.rs b/niri-config/src/lib.rs
+index 329b766..86b8d8d 100644
+--- a/niri-config/src/lib.rs
++++ b/niri-config/src/lib.rs
+@@ -92,6 +92,8 @@ pub struct Config {
+     pub debug: Debug,
+     pub workspaces: Vec<Workspace>,
+     pub recent_windows: RecentWindows,
++    /// GLSL source of a fullscreen post-processing shader (hyprshade-compatible).
++    pub screen_shader: Option<String>,
+ }
+ 
+ #[derive(Debug, Clone)]
+@@ -238,6 +240,13 @@ where
+                     config.borrow_mut().prefer_no_csd = Flag::decode_node(node, ctx)?.0
+                 }
+ 
++                // Fullscreen post-processing shader, last one wins (like screenshot-path).
++                // An empty string turns it off, so an include can override a previous value.
++                "screen-shader" => {
++                    let src: String = utils::parse_arg_node("screen-shader", node, ctx)?;
++                    config.borrow_mut().screen_shader = (!src.trim().is_empty()).then_some(src);
++                }
++
+                 "screenshot-path" => {
+                     let part = knuffel::Decode::decode_node(node, ctx)?;
+                     config.borrow_mut().screenshot_path = part;
+@@ -648,6 +657,20 @@ mod tests {
+         assert_eq!(config.input.keyboard.repeat_rate, 25);
+     }
+ 
++    #[test]
++    fn parse_screen_shader() {
++        assert_eq!(Config::parse_mem("").unwrap().screen_shader, None);
++
++        let config = Config::parse_mem(r##"screen-shader r#"void main() {}"#"##).unwrap();
++        assert_eq!(config.screen_shader.as_deref(), Some("void main() {}"));
++
++        // An empty string turns the shader off.
++        assert_eq!(
++            Config::parse_mem(r#"screen-shader "  ""#).unwrap().screen_shader,
++            None
++        );
++    }
++
+     #[track_caller]
+     fn do_parse(text: &str) -> Config {
+         Config::parse_mem(text)
+@@ -2383,6 +2406,7 @@ mod tests {
+                     },
+                 ],
+             },
++            screen_shader: None,
+         }
+         "#);
+     }
+diff --git a/src/backend/tty.rs b/src/backend/tty.rs
+index 5368c7e..1497908 100644
+--- a/src/backend/tty.rs
++++ b/src/backend/tty.rs
+@@ -843,6 +843,11 @@ impl Tty {
+             if let Some(src) = config.animations.window_open.custom_shader.as_deref() {
+                 shaders::set_custom_open_program(gles_renderer, Some(src));
+             }
++            let animated = crate::render_helpers::screen_shader::set_program(
++                gles_renderer,
++                config.screen_shader.as_deref(),
++            );
++            niri.screen_shader.set_animated(animated);
+             drop(config);
+ 
+             niri.update_shaders();
+diff --git a/src/backend/winit.rs b/src/backend/winit.rs
+index a9bcc51..864061a 100644
+--- a/src/backend/winit.rs
++++ b/src/backend/winit.rs
+@@ -168,6 +168,11 @@ impl Winit {
+         if let Some(src) = config.animations.window_open.custom_shader.as_deref() {
+             shaders::set_custom_open_program(renderer, Some(src));
+         }
++        let animated = crate::render_helpers::screen_shader::set_program(
++            renderer,
++            config.screen_shader.as_deref(),
++        );
++        niri.screen_shader.set_animated(animated);
+         drop(config);
+ 
+         niri.update_shaders();
+diff --git a/src/niri.rs b/src/niri.rs
+index ec40e01..e7ce4e3 100644
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -155,6 +155,7 @@ use crate::render_helpers::blur::BlurOptions;
+ use crate::render_helpers::debug::push_opaque_regions;
+ use crate::render_helpers::primary_gpu_texture::PrimaryGpuTextureRenderElement;
+ use crate::render_helpers::renderer::NiriRenderer;
++use crate::render_helpers::screen_shader::{self, ScreenShader, ScreenShaderElement};
+ use crate::render_helpers::solid_color::{SolidColorBuffer, SolidColorRenderElement};
+ use crate::render_helpers::surface::push_elements_from_surface_tree;
+ use crate::render_helpers::texture::TextureBuffer;
+@@ -386,6 +387,7 @@ pub struct Niri {
+ 
+     pub screenshot_ui: ScreenshotUi,
+     pub config_error_notification: ConfigErrorNotification,
++    pub screen_shader: ScreenShader,
+     pub hotkey_overlay: HotkeyOverlay,
+     pub exit_confirm_dialog: ExitConfirmDialog,
+ 
+@@ -1472,6 +1474,7 @@ impl State {
+         let mut window_rules_changed = false;
+         let mut layer_rules_changed = false;
+         let mut shaders_changed = false;
++        let mut screen_shader_changed = false;
+         let mut cursor_inactivity_timeout_changed = false;
+         let mut recent_windows_changed = false;
+         let mut xwls_changed = false;
+@@ -1575,6 +1578,17 @@ impl State {
+             shaders_changed = true;
+         }
+ 
++        if config.screen_shader != old_config.screen_shader {
++            let src = config.screen_shader.as_deref();
++            let animated = self
++                .backend
++                .with_primary_renderer(|renderer| screen_shader::set_program(renderer, src))
++                .unwrap_or(false);
++            self.niri.screen_shader.set_animated(animated);
++            self.niri.screen_shader.damage();
++            screen_shader_changed = true;
++        }
++
+         if config.cursor.hide_after_inactive_ms != old_config.cursor.hide_after_inactive_ms {
+             cursor_inactivity_timeout_changed = true;
+         }
+@@ -1669,6 +1683,10 @@ impl State {
+             self.niri.update_shaders();
+         }
+ 
++        if screen_shader_changed {
++            self.niri.queue_redraw_all();
++        }
++
+         if cursor_inactivity_timeout_changed {
+             // Force reset due to timeout change.
+             self.niri.pointer_inactivity_timer_got_reset = false;
+@@ -2597,6 +2615,7 @@ impl Niri {
+ 
+             screenshot_ui,
+             config_error_notification,
++            screen_shader: ScreenShader::new(),
+             hotkey_overlay,
+             exit_confirm_dialog,
+ 
+@@ -4213,6 +4232,17 @@ impl Niri {
+             self.render_pointer(ctx.renderer, output, &mut |elem| push(elem.into()));
+         }
+ 
++        // Next, the screen shader (hyprshade), above everything else but the pointer. Only on
++        // the real output: screenshots and screencasts stay unfiltered.
++        if ctx.target == RenderTarget::Output {
++            if let Some(elem) =
++                self.screen_shader
++                    .render(ctx.renderer, output, self.clock.now_unadjusted())
++            {
++                push(elem.into());
++            }
++        }
++
+         // Next, the screen transition texture.
+         {
+             if let Some(transition) = &state.screen_transition {
+@@ -4602,6 +4632,7 @@ impl Niri {
+             state.unfinished_animations_remain |= self.screenshot_ui.are_animations_ongoing();
+             state.unfinished_animations_remain |= self.window_mru_ui.are_animations_ongoing();
+             state.unfinished_animations_remain |= state.screen_transition.is_some();
++            state.unfinished_animations_remain |= self.screen_shader.is_animated();
+ 
+             // Also keep redrawing if the current cursor is animated.
+             state.unfinished_animations_remain |= self
+@@ -6523,6 +6554,7 @@ niri_render_elements! {
+         ScreenshotUi = ScreenshotUiRenderElement,
+         WindowMruUi = WindowMruUiRenderElement<R>,
+         ExitConfirmDialog = ExitConfirmDialogRenderElement,
++        ScreenShader = ScreenShaderElement,
+         Texture = PrimaryGpuTextureRenderElement,
+         // Used for the CPU-rendered panels.
+         RelocatedMemoryBuffer = RelocateRenderElement<MemoryRenderBufferRenderElement<R>>,
+diff --git a/src/render_helpers/mod.rs b/src/render_helpers/mod.rs
+index 474437a..4f83ab6 100644
+--- a/src/render_helpers/mod.rs
++++ b/src/render_helpers/mod.rs
+@@ -42,6 +42,7 @@ pub mod render_elements;
+ pub mod renderer;
+ pub mod resize;
+ pub mod resources;
++pub mod screen_shader;
+ pub mod shader_element;
+ pub mod shaders;
+ pub mod shadow;
+diff --git a/src/render_helpers/screen_shader.rs b/src/render_helpers/screen_shader.rs
+new file mode 100644
+index 0000000..5eb909b
+--- /dev/null
++++ b/src/render_helpers/screen_shader.rs
+@@ -0,0 +1,630 @@
++//! Fullscreen post-processing shader, compatible with Hyprland's `decoration:screen_shader`
++//! (and therefore with hyprshade).
++//!
++//! The shader is a regular GLSL fragment shader, either `#version 100` or `#version 300 es`. It
++//! receives:
++//! - `v_texcoord` (`varying`/`in` vec2): texture coordinates of the current pixel,
++//! - `tex` (sampler2D): the composited output, before the shader,
++//! - `time` (float, optional): seconds since niri started; using it makes niri redraw every frame,
++//! - `fullSize` (vec2, optional): output size in physical pixels.
++//!
++//! It is drawn as a framebuffer effect on top of everything except the pointer (which stays on
++//! the hardware cursor plane, like on Hyprland).
++
++use std::borrow::Cow;
++use std::cell::{Cell, RefCell};
++use std::ffi::CStr;
++use std::rc::Rc;
++use std::time::Duration;
++
++use glam::{Mat3, Vec2};
++use smithay::backend::allocator::Fourcc;
++use smithay::backend::renderer::element::{Element, Id, Kind, RenderElement, UnderlyingStorage};
++use smithay::backend::renderer::gles::{
++    ffi, link_program, Capability, GlesError, GlesFrame, GlesRenderer, GlesTexture,
++};
++use smithay::backend::renderer::utils::{CommitCounter, OpaqueRegions};
++use smithay::backend::renderer::{Frame as _, FrameContext as _, Offscreen as _, Texture as _};
++use smithay::output::Output;
++use smithay::utils::user_data::UserDataMap;
++use smithay::utils::{Buffer, Logical, Physical, Rectangle, Scale, Size};
++
++use super::renderer::{AsGlesFrame as _, NiriRenderer};
++use super::resources::Resources;
++use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
++use crate::utils::output_size;
++
++// The texture coordinates come straight from the clip-space position: the captured texture is a
++// 1:1 copy of the whole framebuffer, so this is correct for every output transform.
++const VERT_100: &str = r#"#version 100
++uniform mat3 matrix;
++attribute vec2 vert;
++attribute vec4 vert_position;
++varying vec2 v_texcoord;
++void main() {
++    vec3 position = vec3(vert * vert_position.zw + vert_position.xy, 1.0);
++    gl_Position = vec4(matrix * position, 1.0);
++    v_texcoord = gl_Position.xy * 0.5 + 0.5;
++}
++"#;
++
++const VERT_300: &str = r#"#version 300 es
++uniform mat3 matrix;
++in vec2 vert;
++in vec4 vert_position;
++out vec2 v_texcoord;
++void main() {
++    vec3 position = vec3(vert * vert_position.zw + vert_position.xy, 1.0);
++    gl_Position = vec4(matrix * position, 1.0);
++    v_texcoord = gl_Position.xy * 0.5 + 0.5;
++}
++"#;
++
++#[derive(Debug)]
++pub struct ScreenShaderProgram {
++    program: ffi::types::GLuint,
++    uniform_matrix: ffi::types::GLint,
++    uniform_tex: ffi::types::GLint,
++    uniform_time: ffi::types::GLint,
++    uniform_full_size: ffi::types::GLint,
++    attrib_vert: ffi::types::GLint,
++    attrib_vert_position: ffi::types::GLint,
++}
++
++impl ScreenShaderProgram {
++    /// Whether the shader animates over time (and thus needs continuous redraws).
++    pub fn is_animated(&self) -> bool {
++        self.uniform_time != -1
++    }
++}
++
++type Slot = RefCell<Option<Rc<ScreenShaderProgram>>>;
++
++fn slot(data: &UserDataMap) -> &Slot {
++    data.insert_if_missing(|| Slot::new(None));
++    data.get::<Slot>().unwrap()
++}
++
++/// Returns the current screen shader program of this renderer, if any.
++pub fn program(renderer: &mut impl NiriRenderer) -> Option<Rc<ScreenShaderProgram>> {
++    let renderer = renderer.as_gles_renderer();
++    slot(renderer.egl_context().user_data()).borrow().clone()
++}
++
++fn program_from_frame(frame: &GlesFrame<'_, '_>) -> Option<Rc<ScreenShaderProgram>> {
++    slot(frame.egl_context().user_data()).borrow().clone()
++}
++
++/// Whether the source declares `#version 300 es` (ignoring comments and blank lines before it).
++fn is_glsl_300(src: &str) -> bool {
++    src.lines()
++        .map(str::trim)
++        .find(|line| line.starts_with("#version"))
++        .is_some_and(|line| line.contains("300"))
++}
++
++/// Moves the `#version` line to the very top.
++///
++/// GLSL ES requires `#version` to come before anything else, comments included, but
++/// hyprshade/Hyprland shaders commonly start with a comment. Lines after `#version` keep their
++/// numbers, so compiler errors still point to the right place.
++fn hoist_version(src: &str) -> Cow<'_, str> {
++    let lines: Vec<&str> = src.lines().collect();
++    match lines
++        .iter()
++        .position(|line| line.trim_start().starts_with("#version"))
++    {
++        Some(i) if i > 0 => {
++            let mut out = String::with_capacity(src.len() + 1);
++            out.push_str(lines[i].trim_start());
++            out.push('\n');
++            for line in lines[..i].iter().chain(&lines[i + 1..]) {
++                out.push_str(line);
++                out.push('\n');
++            }
++            Cow::Owned(out)
++        }
++        _ => Cow::Borrowed(src),
++    }
++}
++
++fn compile(renderer: &mut GlesRenderer, src: &str) -> Result<ScreenShaderProgram, GlesError> {
++    let vert = if is_glsl_300(src) { VERT_300 } else { VERT_100 };
++    let src = hoist_version(src);
++
++    renderer.with_context(|gl| unsafe {
++        let program = link_program(gl, vert, &src)?;
++        let uniform = |name: &CStr| gl.GetUniformLocation(program, name.as_ptr());
++        let attrib = |name: &CStr| gl.GetAttribLocation(program, name.as_ptr());
++
++        Ok(ScreenShaderProgram {
++            program,
++            uniform_matrix: uniform(c"matrix"),
++            uniform_tex: uniform(c"tex"),
++            uniform_time: uniform(c"time"),
++            uniform_full_size: uniform(c"fullSize"),
++            attrib_vert: attrib(c"vert"),
++            attrib_vert_position: attrib(c"vert_position"),
++        })
++    })?
++}
++
++/// Compiles and installs the screen shader (`None` turns it off).
++///
++/// On compilation error, the screen shader is turned off and the error is logged.
++///
++/// Returns whether the new shader animates over time (see [`ScreenShader::set_animated`]).
++pub fn set_program(renderer: &mut GlesRenderer, src: Option<&str>) -> bool {
++    let new = src.and_then(|src| match compile(renderer, src) {
++        Ok(program) => Some(Rc::new(program)),
++        Err(err) => {
++            warn!("error compiling screen shader: {err:?}");
++            None
++        }
++    });
++
++    let animated = new.as_ref().is_some_and(|program| program.is_animated());
++    let prev = slot(renderer.egl_context().user_data()).replace(new);
++
++    // Elements in flight may still hold a reference; leak the program in that (unlikely) case
++    // rather than deleting it under their feet.
++    if let Some(prev) = prev.and_then(|prev| Rc::try_unwrap(prev).ok()) {
++        if let Err(err) = renderer.with_context(|gl| unsafe { gl.DeleteProgram(prev.program) }) {
++            warn!("error destroying previous screen shader: {err:?}");
++        }
++    }
++
++    animated
++}
++
++/// Per-compositor screen shader state.
++#[derive(Debug)]
++pub struct ScreenShader {
++    id: Id,
++    commit: Cell<CommitCounter>,
++    /// Time of the first render, origin of the `time` uniform.
++    start: Cell<Option<Duration>>,
++    /// Whether the current shader animates over time.
++    animated: Cell<bool>,
++}
++
++impl ScreenShader {
++    pub fn new() -> Self {
++        Self {
++            id: Id::new(),
++            commit: Cell::new(CommitCounter::default()),
++            start: Cell::new(None),
++            animated: Cell::new(false),
++        }
++    }
++
++    /// Whether niri must keep redrawing because the shader uses `time`.
++    pub fn is_animated(&self) -> bool {
++        self.animated.get()
++    }
++
++    /// To call with the result of [`set_program`].
++    pub fn set_animated(&self, animated: bool) {
++        self.animated.set(animated);
++    }
++
++    /// Marks the whole output as changed (e.g. the shader was replaced).
++    pub fn damage(&self) {
++        let mut commit = self.commit.get();
++        commit.increment();
++        self.commit.set(commit);
++    }
++
++    /// Returns the element to put above everything but the pointer, if a shader is active.
++    pub fn render<R: NiriRenderer>(
++        &self,
++        renderer: &mut R,
++        output: &Output,
++        time: Duration,
++    ) -> Option<ScreenShaderElement> {
++        let program = program(renderer)?;
++
++        // Animated shaders change every frame.
++        if program.is_animated() {
++            self.damage();
++        }
++
++        let start = self.start.get().unwrap_or(time);
++        self.start.set(Some(start));
++        let time = time.saturating_sub(start);
++
++        Some(ScreenShaderElement {
++            id: self.id.clone(),
++            commit: self.commit.get(),
++            geometry: Rectangle::from_size(output_size(output)),
++            time: time.as_secs_f32(),
++        })
++    }
++}
++
++impl Default for ScreenShader {
++    fn default() -> Self {
++        Self::new()
++    }
++}
++
++#[derive(Debug)]
++pub struct ScreenShaderElement {
++    id: Id,
++    commit: CommitCounter,
++    geometry: Rectangle<f64, Logical>,
++    time: f32,
++}
++
++/// Cached per-output data (keyed by the damage tracker on the element id).
++#[derive(Debug, Default)]
++struct Inner {
++    /// Copy of the framebuffer, before the shader.
++    framebuffer: Option<GlesTexture>,
++    /// Format of `framebuffer`, matching the bit depth of the output framebuffer.
++    format: Option<Fourcc>,
++}
++
++impl Element for ScreenShaderElement {
++    fn id(&self) -> &Id {
++        &self.id
++    }
++
++    fn current_commit(&self) -> CommitCounter {
++        self.commit
++    }
++
++    fn src(&self) -> Rectangle<f64, Buffer> {
++        Rectangle::from_size(Size::from((1., 1.)))
++    }
++
++    fn geometry(&self, scale: Scale<f64>) -> Rectangle<i32, Physical> {
++        self.geometry.to_physical_precise_round(scale)
++    }
++
++    fn opaque_regions(&self, _scale: Scale<f64>) -> OpaqueRegions<i32, Physical> {
++        // Must not be opaque: everything below has to be drawn before we capture it.
++        OpaqueRegions::default()
++    }
++
++    fn kind(&self) -> Kind {
++        Kind::Unspecified
++    }
++
++    fn is_framebuffer_effect(&self) -> bool {
++        true
++    }
++}
++
++impl RenderElement<GlesRenderer> for ScreenShaderElement {
++    fn capture_framebuffer(
++        &self,
++        frame: &mut GlesFrame<'_, '_>,
++        _src: Rectangle<f64, Buffer>,
++        _dst: Rectangle<i32, Physical>,
++        cache: &UserDataMap,
++    ) -> Result<(), GlesError> {
++        let _span = tracy_client::span!("ScreenShaderElement::capture_framebuffer");
++
++        // Capture the whole framebuffer, in framebuffer coordinates.
++        let output_size = frame.output_size();
++        let fb_size = frame.transformation().transform_size(output_size);
++        if fb_size.w <= 0 || fb_size.h <= 0 {
++            return Ok(());
++        }
++        let size = Size::<i32, Buffer>::from((fb_size.w, fb_size.h));
++
++        // Capture at the framebuffer's bit depth so that an identity shader is lossless
++        // (niri's DRM outputs are 8-bit, but e.g. a nested winit window may be 10-bit).
++        let red_bits = frame.with_context(|gl| unsafe {
++            let mut fbo = 0i32;
++            gl.GetIntegerv(ffi::DRAW_FRAMEBUFFER_BINDING, &mut fbo as *mut _);
++            let attachment = if fbo == 0 {
++                ffi::BACK
++            } else {
++                ffi::COLOR_ATTACHMENT0
++            };
++            let mut bits = 8i32;
++            gl.GetFramebufferAttachmentParameteriv(
++                ffi::DRAW_FRAMEBUFFER,
++                attachment,
++                ffi::FRAMEBUFFER_ATTACHMENT_RED_SIZE,
++                &mut bits as *mut _,
++            );
++            // Don't leave a GL error behind if the query isn't supported.
++            while gl.GetError() != ffi::NO_ERROR {}
++            bits
++        })?;
++        let format = if red_bits > 8 {
++            Fourcc::Abgr2101010
++        } else {
++            Fourcc::Abgr8888
++        };
++
++        let inner = cache.get_or_insert::<RefCell<Inner>, _>(RefCell::default);
++        let mut inner = inner.borrow_mut();
++
++        if inner.framebuffer.as_ref().is_some_and(|fb| fb.size() != size)
++            || inner.format != Some(format)
++        {
++            inner.framebuffer = None;
++        }
++        let framebuffer = match &inner.framebuffer {
++            Some(fb) => fb.clone(),
++            None => {
++                trace!(
++                    "creating screen shader texture sized {} × {} ({format:?})",
++                    size.w,
++                    size.h
++                );
++                let mut guard = frame.renderer();
++                let texture: GlesTexture = guard.as_mut().create_buffer(format, size)?;
++                inner.format = Some(format);
++                inner.framebuffer.insert(texture).clone()
++            }
++        };
++
++        // We can't use renderer.with_context() as that would reset the binding we blit from.
++        frame.with_context(|gl| unsafe {
++            while gl.GetError() != ffi::NO_ERROR {}
++
++            let mut current_fbo = 0i32;
++            gl.GetIntegerv(ffi::DRAW_FRAMEBUFFER_BINDING, &mut current_fbo as *mut _);
++
++            // BlitFramebuffer is affected by the scissor test.
++            gl.Disable(ffi::SCISSOR_TEST);
++
++            let mut fbo = 0;
++            gl.GenFramebuffers(1, &mut fbo as *mut _);
++            gl.BindFramebuffer(ffi::DRAW_FRAMEBUFFER, fbo);
++            gl.FramebufferTexture2D(
++                ffi::DRAW_FRAMEBUFFER,
++                ffi::COLOR_ATTACHMENT0,
++                ffi::TEXTURE_2D,
++                framebuffer.tex_id(),
++                0,
++            );
++
++            gl.BlitFramebuffer(
++                0,
++                0,
++                size.w,
++                size.h,
++                0,
++                0,
++                size.w,
++                size.h,
++                ffi::COLOR_BUFFER_BIT,
++                ffi::NEAREST,
++            );
++
++            gl.BindFramebuffer(ffi::DRAW_FRAMEBUFFER, current_fbo as u32);
++            gl.Enable(ffi::SCISSOR_TEST);
++            gl.DeleteFramebuffers(1, &mut fbo as *mut _);
++
++            if gl.GetError() != ffi::NO_ERROR {
++                Err(GlesError::BlitError)
++            } else {
++                Ok(())
++            }
++        })?
++    }
++
++    fn draw(
++        &self,
++        frame: &mut GlesFrame<'_, '_>,
++        _src: Rectangle<f64, Buffer>,
++        dest: Rectangle<i32, Physical>,
++        damage: &[Rectangle<i32, Physical>],
++        _opaque_regions: &[Rectangle<i32, Physical>],
++        cache: Option<&UserDataMap>,
++    ) -> Result<(), GlesError> {
++        let _span = tracy_client::span!("ScreenShaderElement::draw");
++
++        let Some(inner) = cache.and_then(|cache| cache.get::<RefCell<Inner>>()) else {
++            return Ok(());
++        };
++        let Some(texture) = inner.borrow().framebuffer.clone() else {
++            return Ok(());
++        };
++        let Some(program) = program_from_frame(frame) else {
++            return Ok(());
++        };
++        let Some(resources) = Resources::get(frame) else {
++            return Ok(());
++        };
++        let mut resources = resources.borrow_mut();
++
++        let supports_instancing = frame.capabilities().contains(&Capability::Instancing);
++
++        // Damage rects relative to dest, clamped to it.
++        let rects = damage.iter().filter_map(|rect| {
++            let rect = rect.intersection(Rectangle::from_size(dest.size))?;
++            Some([
++                rect.loc.x as f32,
++                rect.loc.y as f32,
++                rect.size.w as f32,
++                rect.size.h as f32,
++            ])
++        });
++        resources.vertices.clear();
++        if supports_instancing {
++            resources.vertices.extend(rects.flatten());
++        } else {
++            resources
++                .vertices
++                .extend(rects.flat_map(|rect| (0..6).flat_map(move |_| rect)));
++        }
++        if resources.vertices.is_empty() {
++            return Ok(());
++        }
++        let rect_count = if supports_instancing {
++            resources.vertices.len() / 4
++        } else {
++            resources.vertices.len() / 24
++        } as i32;
++
++        let matrix = Mat3::from_cols_array(frame.projection())
++            * Mat3::from_translation(Vec2::new(dest.loc.x as f32, dest.loc.y as f32));
++        let fb_size = texture.size();
++        let time = self.time;
++
++        let span_loc = smithay::gpu_span_location!("draw screen shader");
++        frame.with_profiled_context(span_loc, move |gl| unsafe {
++            let blend_was_enabled = gl.IsEnabled(ffi::BLEND) == ffi::TRUE;
++            // The shader output replaces the framebuffer contents.
++            gl.Disable(ffi::BLEND);
++
++            gl.ActiveTexture(ffi::TEXTURE0);
++            gl.BindTexture(ffi::TEXTURE_2D, texture.tex_id());
++            gl.TexParameteri(ffi::TEXTURE_2D, ffi::TEXTURE_MIN_FILTER, ffi::NEAREST as i32);
++            gl.TexParameteri(ffi::TEXTURE_2D, ffi::TEXTURE_MAG_FILTER, ffi::NEAREST as i32);
++            gl.TexParameteri(ffi::TEXTURE_2D, ffi::TEXTURE_WRAP_S, ffi::CLAMP_TO_EDGE as i32);
++            gl.TexParameteri(ffi::TEXTURE_2D, ffi::TEXTURE_WRAP_T, ffi::CLAMP_TO_EDGE as i32);
++
++            gl.UseProgram(program.program);
++            gl.Uniform1i(program.uniform_tex, 0);
++            gl.UniformMatrix3fv(
++                program.uniform_matrix,
++                1,
++                ffi::FALSE,
++                matrix.as_ref().as_ptr(),
++            );
++            if program.uniform_time != -1 {
++                gl.Uniform1f(program.uniform_time, time);
++            }
++            if program.uniform_full_size != -1 {
++                gl.Uniform2f(
++                    program.uniform_full_size,
++                    fb_size.w as f32,
++                    fb_size.h as f32,
++                );
++            }
++
++            let attrib_vert = program.attrib_vert as u32;
++            let attrib_vert_position = program.attrib_vert_position as u32;
++
++            gl.EnableVertexAttribArray(attrib_vert);
++            gl.BindBuffer(ffi::ARRAY_BUFFER, resources.vbos[0]);
++            gl.VertexAttribPointer(attrib_vert, 2, ffi::FLOAT, ffi::FALSE, 0, std::ptr::null());
++
++            gl.EnableVertexAttribArray(attrib_vert_position);
++            gl.BindBuffer(ffi::ARRAY_BUFFER, resources.vbos[1]);
++            gl.BufferData(
++                ffi::ARRAY_BUFFER,
++                std::mem::size_of_val(&resources.vertices[..]) as isize,
++                resources.vertices.as_ptr() as *const _,
++                ffi::STREAM_DRAW,
++            );
++            gl.VertexAttribPointer(
++                attrib_vert_position,
++                4,
++                ffi::FLOAT,
++                ffi::FALSE,
++                0,
++                std::ptr::null(),
++            );
++
++            if supports_instancing {
++                gl.VertexAttribDivisor(attrib_vert, 0);
++                gl.VertexAttribDivisor(attrib_vert_position, 1);
++                gl.DrawArraysInstanced(ffi::TRIANGLE_STRIP, 0, 4, rect_count);
++                gl.VertexAttribDivisor(attrib_vert_position, 0);
++            } else {
++                // The vertex buffer holds 10 rectangles: draw in batches of 10.
++                for i in 0..(rect_count - 1) / 10 {
++                    gl.DrawArrays(ffi::TRIANGLES, 0, 6 * 10);
++                    let offset = (i + 1) as usize * 10 * 6 * 4 * std::mem::size_of::<f32>();
++                    gl.VertexAttribPointer(
++                        attrib_vert_position,
++                        4,
++                        ffi::FLOAT,
++                        ffi::FALSE,
++                        0,
++                        offset as *const _,
++                    );
++                }
++                let count = ((rect_count - 1) % 10 + 1) * 6;
++                gl.DrawArrays(ffi::TRIANGLES, 0, count);
++            }
++
++            gl.BindBuffer(ffi::ARRAY_BUFFER, 0);
++            gl.BindTexture(ffi::TEXTURE_2D, 0);
++            gl.DisableVertexAttribArray(attrib_vert);
++            gl.DisableVertexAttribArray(attrib_vert_position);
++
++            if blend_was_enabled {
++                gl.Enable(ffi::BLEND);
++            }
++        })
++    }
++
++    fn underlying_storage(&self, _renderer: &mut GlesRenderer) -> Option<UnderlyingStorage<'_>> {
++        None
++    }
++}
++
++impl<'render> RenderElement<TtyRenderer<'render>> for ScreenShaderElement {
++    fn capture_framebuffer(
++        &self,
++        frame: &mut TtyFrame<'_, '_, '_>,
++        src: Rectangle<f64, Buffer>,
++        dst: Rectangle<i32, Physical>,
++        cache: &UserDataMap,
++    ) -> Result<(), TtyRendererError<'render>> {
++        let gles_frame = frame.as_gles_frame();
++        RenderElement::<GlesRenderer>::capture_framebuffer(self, gles_frame, src, dst, cache)?;
++        Ok(())
++    }
++
++    fn draw(
++        &self,
++        frame: &mut TtyFrame<'_, '_, '_>,
++        src: Rectangle<f64, Buffer>,
++        dst: Rectangle<i32, Physical>,
++        damage: &[Rectangle<i32, Physical>],
++        opaque_regions: &[Rectangle<i32, Physical>],
++        cache: Option<&UserDataMap>,
++    ) -> Result<(), TtyRendererError<'render>> {
++        let gles_frame = frame.as_gles_frame();
++        RenderElement::<GlesRenderer>::draw(
++            self,
++            gles_frame,
++            src,
++            dst,
++            damage,
++            opaque_regions,
++            cache,
++        )?;
++        Ok(())
++    }
++
++    fn underlying_storage(
++        &self,
++        _renderer: &mut TtyRenderer<'render>,
++    ) -> Option<UnderlyingStorage<'_>> {
++        None
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn version_detection() {
++        assert!(is_glsl_300("// comment\n\n#version 300 es\nvoid main() {}"));
++        assert!(!is_glsl_300("#version 100\nvoid main() {}"));
++        assert!(!is_glsl_300("void main() {}"));
++    }
++
++    #[test]
++    fn version_hoisting() {
++        assert_eq!(
++            hoist_version("// from somewhere\n\n#version 300 es\nprecision highp float;\n"),
++            "#version 300 es\n// from somewhere\n\nprecision highp float;\n"
++        );
++        assert!(matches!(hoist_version("#version 100\nx"), Cow::Borrowed(_)));
++        assert!(matches!(hoist_version("void main() {}"), Cow::Borrowed(_)));
++    }
++}
