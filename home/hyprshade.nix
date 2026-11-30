@@ -19,12 +19,17 @@
   # Température du filtre lumière bleue, en kelvins (amont : 2600 K)
   temperature = 4500;
 
-  # Planning (hyprshade auto) : shader actif entre start et end.
+  # Hyprshade inclut la borne de fin. Les plages se suivent sans chevauchement.
   shades = [
     {
+      name = "vibrance";
+      start = "07:00:00";
+      end = "17:59:59.999999";
+    }
+    {
       name = "blue-light-filter";
-      start = "20:00:00";
-      end = "07:00:00";
+      start = "18:00:00";
+      end = "06:59:59.999999";
     }
   ];
 
@@ -68,7 +73,10 @@ in {
 
   systemd.user.timers.hyprshade = {
     Unit.Description = "Applique le shader d'écran selon le planning";
-    Timer.OnCalendar = lib.unique (lib.concatMap (s: ["*-*-* ${s.start}" "*-*-* ${s.end}"]) shades);
+    Timer = {
+      OnCalendar = map (s: "*-*-* ${s.start}") shades;
+      AccuracySec = "1s";
+    };
     Install.WantedBy = ["timers.target"];
   };
 }

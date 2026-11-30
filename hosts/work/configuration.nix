@@ -9,6 +9,7 @@
     ./hardware-configuration.nix
     ../../modules/common.nix
     ../../modules/work.nix
+    ../../modules/hyprland-work.nix
   ];
 
   boot = {

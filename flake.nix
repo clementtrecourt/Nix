@@ -43,6 +43,7 @@
     dms.url = "github:AvengeMedia/DankMaterialShell/master";
     # Écran de connexion DMS (même thème/fond que le shell), cf. modules/greeter.nix
     dms-greeter.url = "github:duxlabs-dev/dux-greeter/master";
+    cykler-caelestia.url = "github:cykler01/cykler-caelestia/d53607c5cbd01198a77ee5942ba5efda0f0f6e81";
 
     # super.engineering : workspace natif (GPUI) pour agents de code en parallèle.
     # Flake officiel, canal nightly ; paquet unfree autorisé par le flake lui-même.

@@ -95,7 +95,7 @@ in {
       events.before-sleep = lib.getExe lockSession;
     };
 
-    programs.kitty.extraConfig = lib.mkForce ''
+    programs.kitty.extraConfig = lib.mkBefore ''
       background #0b0b0d
       foreground #e6e6e6
     '';
