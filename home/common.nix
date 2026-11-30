@@ -17,6 +17,7 @@ in {
     ./niri.nix
     ./hyprshade.nix
     ./dms.nix
+    ./perso-shell.nix
     ./kitty.nix
     ./fish.nix
     ./tmux.nix

@@ -3,7 +3,9 @@
   lib,
   pkgs,
   ...
-}: {
+}: let
+  dms = config.my.shell.backend == "dms";
+in {
   programs.kitty = {
     enable = true;
 
@@ -58,7 +60,7 @@
     # Couleurs : thème kitty de DMS, puis par-dessus un thème tiré de la palette
     # Material de DMS (voir kitty-dms-material plus bas). Un include absent est
     # ignoré par kitty : dank-theme.conf sert alors de repli.
-    extraConfig = ''
+    extraConfig = lib.mkIf dms ''
       include dank-theme.conf
       include dms-material.conf
     '';
@@ -71,13 +73,13 @@
   #
   # Rechargement : sous NixOS le processus kitty s'appelle `.kitty-wrapped`,
   # d'où le pkill explicite.
-  systemd.user.paths.kitty-dms-material = {
+  systemd.user.paths.kitty-dms-material = lib.mkIf dms {
     Unit.Description = "Surveille la palette générée par DMS";
     Path.PathChanged = ["${config.xdg.cacheHome}/dms/dms-colors.json"];
     Install.WantedBy = ["default.target"];
   };
 
-  systemd.user.services.kitty-dms-material = {
+  systemd.user.services.kitty-dms-material = lib.mkIf dms {
     Unit.Description = "Génère le thème kitty depuis la palette Material de DMS et recharge kitty";
     Service = {
       Type = "oneshot";
@@ -133,8 +135,8 @@
   };
 
   # Fichier vide au premier déploiement, DMS le remplit ensuite
-  home.activation.createEmptyKittyDankTheme = lib.hm.dag.entryAfter ["writeBoundary"] ''
+  home.activation.createEmptyKittyDankTheme = lib.mkIf dms (lib.hm.dag.entryAfter ["writeBoundary"] ''
     mkdir -p $HOME/.config/kitty
     [ -e $HOME/.config/kitty/dank-theme.conf ] || touch $HOME/.config/kitty/dank-theme.conf
-  '';
+  '');
 }

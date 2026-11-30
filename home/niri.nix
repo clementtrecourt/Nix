@@ -70,49 +70,102 @@
     }
   '';
 
+  perso = config.my.shell.backend == "perso";
+  call = args: ''spawn "${pkgs.quickshell}/bin/qs" "-c" "perso" "ipc" "call" ${lib.concatMapStringsSep " " builtins.toJSON args};'';
+  toggle = panel: call ["panels" "toggle" panel];
+  static = ["layout" "animations" "windowrules" "input" "cursor" "alttab" "colors"];
+
   island = activity: ''spawn "dms" "ipc" "call" "island" "toggle" "${activity}";'';
 in {
   xdg.configFile."xkb/symbols/us_qwerty-fr".source = "${inputs.qwerty-fr}/linux/us_qwerty-fr";
 
-  xdg.configFile."niri/binds-dms.kdl".source = dmsBinds;
-  xdg.configFile."matugen/dms/configs/niri-glass.toml".text = ''
-    [templates.niriglass]
-    input_path = '${glassTemplate}'
-    output_path = '${config.xdg.configHome}/niri/glass-colors.kdl'
-  '';
+  xdg.configFile."niri/binds-dms.kdl" = lib.mkIf (!perso) {source = dmsBinds;};
+  xdg.configFile."matugen/dms/configs/niri-glass.toml" = lib.mkIf (!perso) {
+    text = ''
+      [templates.niriglass]
+      input_path = '${glassTemplate}'
+      output_path = '${config.xdg.configHome}/niri/glass-colors.kdl'
+    '';
+  };
   xdg.configFile."niri/outputs.kdl".text = outputsKdl;
   home.packages = [displaySnippet];
 
   # Un raccourci par activité de l'île, comme sur la vidéo de référence
-  xdg.configFile."niri/binds-island.kdl".text = ''
-    binds {
-        Mod+Space hotkey-overlay-title="Island: Spotlight" { ${island "launcher"} }
-        Mod+M     hotkey-overlay-title="Island: Média" { ${island "media"} }
-        Mod+D     hotkey-overlay-title="Island: Dashboard" { spawn "dms" "ipc" "call" "dash" "toggle" ""; }
-        Mod+Y     hotkey-overlay-title="Island: Fonds d'écran" { ${island "wallpaper"} }
-        Mod+A     hotkey-overlay-title="Island: Spotlight" { ${island "launcher"} }
-        Mod+Shift+A hotkey-overlay-title="Island: Centre de contrôle" { ${island "controlcenter"} }
-        Mod+Ctrl+N hotkey-overlay-title="Island: Notifications" { ${island "notificationcenter"} }
-        Mod+B     hotkey-overlay-title="Island: Météo" { ${island "weather"} }
-        Mod+V     hotkey-overlay-title="Island: Presse-papiers" { ${island "clipboard"} }
-        Mod+Escape hotkey-overlay-title="Island: Fermer" { spawn "dms" "ipc" "call" "island" "close"; }
+  xdg.configFile."niri/binds-island.kdl" = lib.mkIf (!perso) {
+    text = ''
+      binds {
+          Mod+Space hotkey-overlay-title="Island: Spotlight" { ${island "launcher"} }
+          Mod+M     hotkey-overlay-title="Island: Média" { ${island "media"} }
+          Mod+D     hotkey-overlay-title="Island: Dashboard" { spawn "dms" "ipc" "call" "dash" "toggle" ""; }
+          Mod+Y     hotkey-overlay-title="Island: Fonds d'écran" { ${island "wallpaper"} }
+          Mod+A     hotkey-overlay-title="Island: Spotlight" { ${island "launcher"} }
+          Mod+Shift+A hotkey-overlay-title="Island: Centre de contrôle" { ${island "controlcenter"} }
+          Mod+Ctrl+N hotkey-overlay-title="Island: Notifications" { ${island "notificationcenter"} }
+          Mod+B     hotkey-overlay-title="Island: Météo" { ${island "weather"} }
+          Mod+V     hotkey-overlay-title="Island: Presse-papiers" { ${island "clipboard"} }
+          Mod+Escape hotkey-overlay-title="Island: Fermer" { spawn "dms" "ipc" "call" "island" "close"; }
 
-        // Écran "d'en face" : niri choisit le moniteur suivant, aucun nom d'écran en dur
-        // (avec 2 écrans = l'autre ; avec 3+ = tour à tour). Le focus suit la fenêtre.
-        Mod+Shift+O hotkey-overlay-title="Fenêtre vers l'autre écran" { move-window-to-monitor-next; }
-        Mod+Ctrl+O  hotkey-overlay-title="Focus sur l'autre écran" { focus-monitor-next; }
+          // Écran "d'en face" : niri choisit le moniteur suivant, aucun nom d'écran en dur
+          // (avec 2 écrans = l'autre ; avec 3+ = tour à tour). Le focus suit la fenêtre.
+          Mod+Shift+O hotkey-overlay-title="Fenêtre vers l'autre écran" { move-window-to-monitor-next; }
+          Mod+Ctrl+O  hotkey-overlay-title="Focus sur l'autre écran" { focus-monitor-next; }
 
-        // Actions DMS déplacées (Mod+Escape / Mod+Shift+P sont pris ci-dessus)
-        Mod+Ctrl+Escape allow-inhibiting=false hotkey-overlay-title="Suspendre les raccourcis (VM, jeux)" { toggle-keyboard-shortcuts-inhibit; }
-        Mod+Ctrl+P hotkey-overlay-title="Éteindre les écrans" { power-off-monitors; }
+          // Actions DMS déplacées (Mod+Escape / Mod+Shift+P sont pris ci-dessus)
+          Mod+Ctrl+Escape allow-inhibiting=false hotkey-overlay-title="Suspendre les raccourcis (VM, jeux)" { toggle-keyboard-shortcuts-inhibit; }
+          Mod+Ctrl+P hotkey-overlay-title="Éteindre les écrans" { power-off-monitors; }
 
-        // Habitudes conservées de l'ancienne config
-        Mod+E hotkey-overlay-title="Yazi" { spawn "kitty" "-e" "yazi"; }
-        Print { screenshot; }
-        Mod+P { screenshot; }
-        Mod+Shift+P { screenshot-window; }
-    }
-  '';
+          // Habitudes conservées de l'ancienne config
+          Mod+E hotkey-overlay-title="Yazi" { spawn "kitty" "-e" "yazi"; }
+          Print { screenshot; }
+          Mod+P { screenshot; }
+          Mod+Shift+P { screenshot-window; }
+      }
+    '';
+  };
+
+  xdg.configFile."niri/niri-static" = lib.mkIf perso {source = ./niri-static;};
+  xdg.configFile."niri/binds-perso.kdl" = lib.mkIf perso {
+    text = ''
+      include "niri-static/binds-base.kdl"
+
+      binds {
+          Mod+Space repeat=false { ${toggle "launcher"} }
+          Mod+A repeat=false { ${toggle "launcher"} }
+          Mod+V repeat=false { ${toggle "clipboard"} }
+          Mod+Y repeat=false { ${toggle "wallpaper"} }
+          Mod+Ctrl+N repeat=false { ${toggle "notifications"} }
+          Mod+X repeat=false { ${toggle "power"} }
+          Mod+Alt+L repeat=false allow-inhibiting=false { ${call ["lock" "lock"]} }
+          Mod+Escape repeat=false { ${call ["panels" "close"]} }
+
+          XF86AudioRaiseVolume allow-when-locked=true { ${call ["audio" "increment" "3"]} }
+          XF86AudioLowerVolume allow-when-locked=true { ${call ["audio" "decrement" "3"]} }
+          XF86AudioMute allow-when-locked=true repeat=false { ${call ["audio" "mute"]} }
+          XF86AudioMicMute allow-when-locked=true repeat=false { ${call ["audio" "micmute"]} }
+          XF86MonBrightnessUp allow-when-locked=true { ${call ["brightness" "increment" "5"]} }
+          XF86MonBrightnessDown allow-when-locked=true { ${call ["brightness" "decrement" "5"]} }
+          XF86AudioPause allow-when-locked=true { spawn "${pkgs.playerctl}/bin/playerctl" "play-pause"; }
+          XF86AudioPlay allow-when-locked=true { spawn "${pkgs.playerctl}/bin/playerctl" "play-pause"; }
+          XF86AudioPrev allow-when-locked=true { spawn "${pkgs.playerctl}/bin/playerctl" "previous"; }
+          XF86AudioNext allow-when-locked=true { spawn "${pkgs.playerctl}/bin/playerctl" "next"; }
+
+          // Écran "d'en face" : niri choisit le moniteur suivant, aucun nom d'écran en dur
+          // (avec 2 écrans = l'autre ; avec 3+ = tour à tour). Le focus suit la fenêtre.
+          Mod+Shift+O hotkey-overlay-title="Fenêtre vers l'autre écran" { move-window-to-monitor-next; }
+          Mod+Ctrl+O  hotkey-overlay-title="Focus sur l'autre écran" { focus-monitor-next; }
+
+          // Actions DMS déplacées (Mod+Escape / Mod+Shift+P sont pris ci-dessus)
+          Mod+Ctrl+Escape allow-inhibiting=false hotkey-overlay-title="Suspendre les raccourcis (VM, jeux)" { toggle-keyboard-shortcuts-inhibit; }
+          Mod+Ctrl+P hotkey-overlay-title="Éteindre les écrans" { power-off-monitors; }
+
+          // Habitudes conservées de l'ancienne config
+          Mod+E hotkey-overlay-title="Yazi" { spawn "kitty" "-e" "yazi"; }
+          Print { screenshot; }
+          Mod+P { screenshot; }
+          Mod+Shift+P { screenshot-window; }
+      }
+    '';
+  };
 
   xdg.configFile."niri/config.kdl".text = ''
     config-notification {
@@ -173,7 +226,11 @@ in {
 
     // Le fond d'écran DMS reste visible derrière l'overview (fond flouté)
     layer-rule {
-        match namespace="^quickshell$"
+        match namespace="^${
+      if perso
+      then "perso-wallpaper"
+      else "quickshell"
+    }$"
         place-within-backdrop true
     }
 
@@ -286,22 +343,32 @@ in {
     // ne sert que pour les écrans non déclarés (projecteur, écran de passage...).
     include "outputs.kdl"
 
-    include "binds-dms.kdl"
-    include "binds-island.kdl"
+    ${
+      if perso
+      then ''include "binds-perso.kdl"''
+      else "include \"binds-dms.kdl\"\ninclude \"binds-island.kdl\""
+    }
     include "binds-hyprshade.kdl"
 
     // Fichiers générés par DMS (Réglages > Compositeur / Thème)
-    include optional=true "dms/colors.kdl"
-    include optional=true "glass-colors.kdl"
-    include optional=true "dms/layout.kdl"
-    include optional=true "dms/alttab.kdl"
-    include optional=true "dms/animations.kdl"
-    include optional=true "dms/binds.kdl"
-    include optional=true "dms/outputs.kdl"
-    include optional=true "dms/cursor.kdl"
-    include optional=true "dms/input.kdl"
-    include optional=true "dms/wpblur.kdl"
-    include optional=true "dms/windowrules.kdl"
+    ${
+      if perso
+      then lib.concatMapStringsSep "\n" (name: ''include "niri-static/${name}.kdl"'') static
+      else
+        lib.concatMapStringsSep "\n" (name: ''include optional=true "${name}.kdl"'') [
+          "dms/colors"
+          "glass-colors"
+          "dms/layout"
+          "dms/alttab"
+          "dms/animations"
+          "dms/binds"
+          "dms/outputs"
+          "dms/cursor"
+          "dms/input"
+          "dms/wpblur"
+          "dms/windowrules"
+        ]
+    }
 
     // Shader plein écran courant, écrit par hyprshade (home/hyprshade.nix).
     // En dernier : c'est lui qui fait foi pour screen-shader.

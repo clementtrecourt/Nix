@@ -4,6 +4,7 @@
   ...
 }: {
   imports = [./common.nix];
+  my.shell.backend = "perso";
   # ========================================================
   # Sauvegarde automatique des jeux (Ludusavi) - Gaming PC
   # ========================================================

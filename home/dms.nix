@@ -14,25 +14,27 @@
   config,
   pkgs,
   inputs,
+  lib,
   ...
 }: let
   # Dépôt Nix : même chemin sur les deux machines (cf. alias nrs / dmsu)
   repo = "${config.home.homeDirectory}/Nix";
   shared = path: config.lib.file.mkOutOfStoreSymlink "${repo}/home/dms/${path}";
-in {
-  programs.dank-material-shell = {
-    enable = true;
-    # Paquet construit par le flake DMS (son nixpkgs a le Go requis)
-    package = inputs.dms.packages.${pkgs.stdenv.hostPlatform.system}.dms-shell;
-    systemd.enable = true;
-    enableAudioWavelength = true; # cava : visualiseur audio (île média + widget bureau)
-    enableDynamicTheming = true; # matugen : thèmes GTK/Qt/kitty générés depuis le thème DMS
-    enableCalendarEvents = false;
-  };
+in
+  lib.mkIf (config.my.shell.backend == "dms") {
+    programs.dank-material-shell = {
+      enable = true;
+      # Paquet construit par le flake DMS (son nixpkgs a le Go requis)
+      package = inputs.dms.packages.${pkgs.stdenv.hostPlatform.system}.dms-shell;
+      systemd.enable = true;
+      enableAudioWavelength = true; # cava : visualiseur audio (île média + widget bureau)
+      enableDynamicTheming = true; # matugen : thèmes GTK/Qt/kitty générés depuis le thème DMS
+      enableCalendarEvents = false;
+    };
 
-  xdg.configFile = {
-    "dms/settings.json".source = shared "settings.json";
-    "dms/plugin_settings.json".source = shared "plugin_settings.json";
-    "dms/themes".source = shared "themes";
-  };
-}
+    xdg.configFile = {
+      "dms/settings.json".source = shared "settings.json";
+      "dms/plugin_settings.json".source = shared "plugin_settings.json";
+      "dms/themes".source = shared "themes";
+    };
+  }
