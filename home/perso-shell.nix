@@ -22,6 +22,21 @@
     '';
   };
 
+  googleSansFlexSource = "https://raw.githubusercontent.com/google/fonts/fa826bb2a3e26df8c1bee99351fc0d039aeed7d2/ofl/googlesansflex";
+  googleSansFlexFont = pkgs.fetchurl {
+    name = "GoogleSansFlex.ttf";
+    url = "${googleSansFlexSource}/GoogleSansFlex%5BROND%2Copsz%2Cslnt%2Cwdth%2Cwght%5D.ttf";
+    hash = "sha256-qax3B5iFfV6KxZPO1Csi5Ap8CM7Jgxn5Kw7Mwng6d7o=";
+  };
+  googleSansFlexLicense = pkgs.fetchurl {
+    url = "${googleSansFlexSource}/OFL.txt";
+    hash = "sha256-/BPWn2PjbShLbjg9TRRj2K1ATwqgZeV8+WElLVEGMTc=";
+  };
+  googleSansFlex = pkgs.runCommand "google-sans-flex" {} ''
+    install -Dm644 ${googleSansFlexFont} "$out/share/fonts/truetype/GoogleSansFlex.ttf"
+    install -Dm644 ${googleSansFlexLicense} "$out/share/licenses/google-sans-flex/OFL.txt"
+  '';
+
   palette = pkgs.writeText "perso-shell-qt6ct.conf" ''
     [ColorScheme]
     active_colors=#e6e6e6, #141417, #303034, #242428, #0b0b0d, #1f1f23, #e6e6e6, #ffffff, #e6e6e6, #0b0b0d, #0b0b0d, #000000, #d0d0d8, #0b0b0d, #b0c8ff, #d1b8ef, #141417, #000000, #141417, #e6e6e6, #8a8a90, #d0d0d8
@@ -54,12 +69,16 @@ in {
       Service = {
         ExecStart = "${qs} -c perso";
         Restart = "on-failure";
-        Environment = "PATH=/run/wrappers/bin:${lib.makeBinPath [pkgs.coreutils pkgs.niri pkgs.cliphist pkgs.wl-clipboard pkgs.brightnessctl pkgs.fd pkgs.systemd]}:${config.home.profileDirectory}/bin:/run/current-system/sw/bin";
+        Environment = [
+          "PATH=/run/wrappers/bin:${lib.makeBinPath [pkgs.coreutils pkgs.niri pkgs.cliphist pkgs.wl-clipboard pkgs.brightnessctl pkgs.fd pkgs.systemd]}:${config.home.profileDirectory}/bin:/run/current-system/sw/bin"
+          "QT_PLUGIN_PATH=${pkgs.qt6.qtimageformats}/lib/qt-6/plugins"
+        ];
       };
       Install.WantedBy = ["graphical-session.target"];
     };
 
-    home.packages = with pkgs; [quickshell cliphist wl-clipboard brightnessctl fd];
+    home.packages = with pkgs; [quickshell cliphist wl-clipboard brightnessctl fd googleSansFlex rubik];
+    fonts.fontconfig.enable = true;
     services.cliphist = {
       enable = true;
       allowImages = true;
