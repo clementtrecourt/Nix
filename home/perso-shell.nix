@@ -22,15 +22,15 @@
     '';
   };
 
-  googleSansFlexSource = "https://raw.githubusercontent.com/google/fonts/fa826bb2a3e26df8c1bee99351fc0d039aeed7d2/ofl/googlesansflex";
+  googleSansFlexSource = "https://raw.githubusercontent.com/caelestia-dots/shell/bb6cd2eebb41a609fade6b3c11ef6aa4d8aa486c/assets/google-sans-flex";
   googleSansFlexFont = pkgs.fetchurl {
     name = "GoogleSansFlex.ttf";
-    url = "${googleSansFlexSource}/GoogleSansFlex%5BROND%2Copsz%2Cslnt%2Cwdth%2Cwght%5D.ttf";
-    hash = "sha256-qax3B5iFfV6KxZPO1Csi5Ap8CM7Jgxn5Kw7Mwng6d7o=";
+    url = "${googleSansFlexSource}/GoogleSansFlex-VariableFont_GRAD,ROND,opsz,slnt,wdth,wght.ttf";
+    hash = "sha256-JRCot6JL6x/oFj6aSYE8z+lrVFNES5RD1CZlyk+jIMk=";
   };
   googleSansFlexLicense = pkgs.fetchurl {
-    url = "${googleSansFlexSource}/OFL.txt";
-    hash = "sha256-/BPWn2PjbShLbjg9TRRj2K1ATwqgZeV8+WElLVEGMTc=";
+    url = "${googleSansFlexSource}/LICENSE";
+    hash = "sha256-+3VfoygNHSFaIN8uZP5qD3X4IIQ5sRZxl4IUquYNKZc=";
   };
   googleSansFlex = pkgs.runCommand "google-sans-flex" {} ''
     install -Dm644 ${googleSansFlexFont} "$out/share/fonts/truetype/GoogleSansFlex.ttf"
@@ -72,6 +72,7 @@ in {
         Environment = [
           "PATH=/run/wrappers/bin:${lib.makeBinPath [pkgs.coreutils pkgs.niri pkgs.cliphist pkgs.wl-clipboard pkgs.brightnessctl pkgs.fd pkgs.systemd]}:${config.home.profileDirectory}/bin:/run/current-system/sw/bin"
           "QT_PLUGIN_PATH=${pkgs.qt6.qtimageformats}/lib/qt-6/plugins"
+          "PERSO_SHELL_TEXT_FONT=${googleSansFlex}/share/fonts/truetype/GoogleSansFlex.ttf"
         ];
       };
       Install.WantedBy = ["graphical-session.target"];
