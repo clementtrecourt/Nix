@@ -66,6 +66,8 @@ in {
       fi
     '';
   in {
+    imports = [../home/caelestia/sync.nix];
+
     # Le CLI Caelestia écrit les palettes GTK et Qt lors des changements de thème.
     gtk.gtk3.extraCss = lib.mkForce "";
     gtk.gtk4.extraCss = lib.mkForce "";
