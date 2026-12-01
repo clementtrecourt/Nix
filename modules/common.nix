@@ -108,6 +108,9 @@
   services.upower.enable = true;
 
   programs.fish.enable = true;
+  # KDE Connect : paquet + ports 1714-1764 TCP/UDP ouverts (le démon tourne
+  # côté Home Manager, cf. home/common.nix)
+  programs.kdeconnect.enable = true;
   networking.firewall = {
     enable = true;
     allowPing = true;
@@ -152,14 +155,10 @@
     python3
     claude-code
     brave
+    codex
     attic-client
-    (callPackage ./waveflow.nix {})
     (callPackage ./t3code-nightly {}) # T3 Code, canal Nightly
-    (callPackage ./orca-rc {}) # Orca, canal RC (bêta)
-    (callPackage ./monocode {}) # MonoCode (Tauri, releases stables)
-    (callPackage ./monocode-native {}) # Monocode Native (GPUI, previews native-v*)
     inputs.helium-flake.packages.${system}.default
-    inputs.super-engineering.packages.${system}.default # super.engineering (nightly)
     mpvpaper
   ];
 }

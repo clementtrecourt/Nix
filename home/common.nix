@@ -26,6 +26,13 @@ in {
     inputs.lazyvim.homeManagerModules.default
   ];
 
+  # KDE Connect : démon (service systemd utilisateur lancé avec la session
+  # graphique niri) + icône dans la barre
+  services.kdeconnect = {
+    enable = true;
+    indicator = true;
+  };
+
   home.username = "clem";
   home.homeDirectory = "/home/clem";
   home.stateVersion = "24.11";

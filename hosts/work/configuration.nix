@@ -26,6 +26,20 @@
 
   networking.hostName = "work";
 
+  # SSH entrant : clés uniquement (~/.ssh/authorized_keys), LAN + Tailscale
+  services.openssh = {
+    enable = true;
+    openFirewall = false;
+    settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+      PermitRootLogin = "no";
+      AllowUsers = ["clem"];
+    };
+  };
+  networking.firewall.interfaces.enp3s0.allowedTCPPorts = [22];
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [22];
+
   # Écrans du bureau : deux 24" 1080p côte à côte (cf. modules/display.nix)
   my.display.outputs = {
     # Samsung S24F350 (série H4ZK910475), à gauche

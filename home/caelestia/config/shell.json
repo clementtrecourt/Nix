@@ -10,6 +10,12 @@
     }
   },
   "background": {
+    "desktopIcons": {
+      "apps": [
+        "helium"
+      ],
+      "enabled": false
+    },
     "desktopWidgets": {
       "enabled": true,
       "entries": [
@@ -28,6 +34,22 @@
           "right": false,
           "row": -1,
           "type": "tones"
+        },
+        {
+          "col": -1,
+          "enabled": true,
+          "id": "thermal",
+          "right": false,
+          "row": -1,
+          "type": "gauges"
+        },
+        {
+          "col": -1,
+          "enabled": true,
+          "id": "phone",
+          "right": false,
+          "row": -1,
+          "type": "compact"
         }
       ],
       "hideWithWindows": true
