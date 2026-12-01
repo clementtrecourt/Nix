@@ -43,7 +43,10 @@
     dms.url = "github:AvengeMedia/DankMaterialShell/master";
     # Écran de connexion DMS (même thème/fond que le shell), cf. modules/greeter.nix
     dms-greeter.url = "github:duxlabs-dev/dux-greeter/master";
-    cykler-caelestia.url = "github:cykler01/cykler-caelestia/d53607c5cbd01198a77ee5942ba5efda0f0f6e81";
+    # Ma fork de Cykler Caelestia (branche clem, partie de d53607c) : + sélecteur de fonds
+    # d'écran de Prism avec filtres de couleur. Mise à jour : nouveau commit ici, puis
+    # `nix flake update cykler-caelestia`.
+    cykler-caelestia.url = "github:clementtrecourt/cykler-caelestia/983ce864a3acb1f44773fff5a68b6b16dbf436b8";
 
     # super.engineering : workspace natif (GPUI) pour agents de code en parallèle.
     # Flake officiel, canal nightly ; paquet unfree autorisé par le flake lui-même.

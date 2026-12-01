@@ -51,17 +51,17 @@
         "quickshell": "quickshell"
       },
       "locked": {
-        "lastModified": 1795861356,
-        "narHash": "sha256-wx4oQ4xy3AD+aJvmrO4IM6ptoDHh+p1GI7y4o/2rYTk=",
-        "owner": "cykler01",
+        "lastModified": 1796114856,
+        "narHash": "sha256-hYblFCNYPezZBUqNEmWuYbmJkwNgcoNsqbmt5GZXauM=",
+        "owner": "clementtrecourt",
         "repo": "cykler-caelestia",
-        "rev": "d53607c5cbd01198a77ee5942ba5efda0f0f6e81",
+        "rev": "983ce864a3acb1f44773fff5a68b6b16dbf436b8",
         "type": "github"
       },
       "original": {
-        "owner": "cykler01",
+        "owner": "clementtrecourt",
         "repo": "cykler-caelestia",
-        "rev": "d53607c5cbd01198a77ee5942ba5efda0f0f6e81",
+        "rev": "983ce864a3acb1f44773fff5a68b6b16dbf436b8",
         "type": "github"
       }
     },
