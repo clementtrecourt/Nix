@@ -1,6 +1,6 @@
 --- a/modules/wallpaperselector/Content.qml
 +++ b/modules/wallpaperselector/Content.qml
-@@ -33,10 +33,9 @@
+@@ -33,10 +33,18 @@
      // Indices into `entries` in display order
      property list<FileSystemEntry> entries
      property var order: []
@@ -9,26 +9,35 @@
      readonly property int current: count > 0 ? ((Math.round(posTarget) % count) + count) % count : 0
 -    property real posTarget: 0
 +    property int posTarget: 0
++    property real scrollPosition: posTarget
++
++    Behavior on scrollPosition {
++        SmoothedAnimation {
++            velocity: 5
++            maximumEasingTime: 90
++            reversingMode: SmoothedAnimation.Immediate
++        }
++    }
      readonly property FileSystemEntry currentEntry: count > 0 ? entries[order[current]] : null
  
      property bool filtersOn: true
-@@ -77,13 +76,13 @@
+@@ -77,13 +85,13 @@
      function step(delta: int): void {
          if (count === 0 || applying)
              return;
 -        posTarget = Math.round(posTarget) + delta;
-+        posTarget = (current + delta + count) % count;
++        posTarget += delta;
      }
  
      // Offset from `pos` to item k, wrapped into (-n/2, n/2]
      function offsetOf(k: int): real {
          const n = count;
 -        let d = k - pos;
-+        let d = k - current;
++        let d = k - scrollPosition;
          d = ((d + n / 2) % n + n) % n - n / 2;
          return d;
      }
-@@ -146,41 +145,56 @@
+@@ -146,41 +154,56 @@
          forceActiveFocus();
      }
  
@@ -111,7 +120,7 @@
  
      FileView {
          id: settingsFile
-@@ -234,15 +248,6 @@
+@@ -234,15 +257,6 @@
              else
                  root.closeRequested();
          }
@@ -139,7 +148,7 @@
      Row {
 --- a/modules/wallpaperselector/Slice.qml
 +++ b/modules/wallpaperselector/Slice.qml
-@@ -20,19 +20,16 @@
+@@ -20,27 +20,24 @@
  
      readonly property real skew: -0.25
      readonly property real d: carousel.offsetOf(k)
@@ -168,32 +177,65 @@
      readonly property real sh: Math.abs(height * skew) / 2
      readonly property bool isCurrent: Math.abs(d) < 0.5
      readonly property bool showFilter: carousel.picking && k === carousel.current
-@@ -40,7 +37,7 @@
+ 
      x: centreX - width / 2
      y: carousel.panelY + (carousel.panelH - carousel.sliceH) / 2
-     z: 100 - Math.abs(d)
+-    z: 100 - Math.abs(d)
 -    width: w0 * scaleW
++    z: isCurrent ? 101 : 100
 +    width: sideWidth + (centreWidth - sideWidth) * emphasis
      height: carousel.sliceH
      visible: x + width + sh >= 0 && x - sh <= w0
  
-@@ -73,10 +70,26 @@
+@@ -50,8 +47,35 @@
+         return p.y >= 0 && p.y <= height && p.x >= offset && p.x <= width + offset;
+     }
+ 
++    Image {
++        id: photo
++        visible: false
++        source: root.entry?.isImage ? root.entry.path : ""
++        sourceSize.width: Math.ceil((root.centreWidth + 2 * root.sh) * Screen.devicePixelRatio)
++        autoTransform: true
++    }
++
++    ShaderEffect {
++        anchors.centerIn: parent
++        width: root.centreWidth + 2 * root.sh
++        height: root.height
++        visible: photo.status === Image.Ready
++        property var source: photo
++        property vector2d boxSize: Qt.vector2d(width, height)
++        readonly property real aspectRatio: width * photo.implicitHeight
++            / Math.max(1, height * photo.implicitWidth)
++        property vector2d crop: Qt.vector2d(Math.min(1, aspectRatio),
++            Math.min(1, 1 / Math.max(0.001, aspectRatio)))
++        property real sliceWidth: root.width
++        property real skew: root.skew
++        property real borderWidth: root.emphasis * 3
++        property color borderColor: Colours.palette.m3primary
++        fragmentShader: "wallpaper-slice.frag.qsb"
++    }
++
+     Item {
+         id: cut
++        visible: !root.entry?.isImage || root.showFilter || root.carousel.applying || root.carousel.error !== ""
+ 
+         anchors.fill: parent
+         clip: true
+@@ -61,6 +85,7 @@
+ 
+         Rectangle {
+             anchors.fill: parent
++            visible: !root.entry?.isImage
+             color: Qt.rgba(0, 0, 0, 0.45)
+         }
+ 
+@@ -73,10 +98,14 @@
                  matrix: Qt.matrix4x4(1, -root.skew, 0, root.skew * root.height / 2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
              }
  
 -            Visual {
-+            Image {
-+                anchors.centerIn: parent
-+                width: root.centreWidth + root.sh * 2
-+                height: root.height
-+                source: root.entry?.isImage ? root.entry.path : ""
-+                // Animate the clip, keeping both the crop scale and the texture size fixed.
-+                sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
-+                asynchronous: false
-+                autoTransform: true
-+                fillMode: Image.PreserveAspectCrop
-+            }
-+
 +            Loader {
                  anchors.fill: parent
 -                source: root.entry?.path ?? ""
@@ -207,7 +249,7 @@
              }
  
              // The selected filter, large, on the wallpaper being applied
-@@ -123,7 +136,7 @@
+@@ -123,7 +152,7 @@
              anchors.fill: parent
              color: "transparent"
              border.color: Colours.palette.m3primary

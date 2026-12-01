@@ -9,6 +9,10 @@
   system = pkgs.stdenv.hostPlatform.system;
   shell = fork.packages.${system}.with-cli.overrideAttrs (old: {
     patches = (old.patches or []) ++ [./caelestia/wallpaper-navigation.patch];
+    postInstall = (old.postInstall or "") + ''
+      ${pkgs.qt6.qtshadertools}/bin/qsb --qt6 -o "$out/share/caelestia-shell/modules/wallpaperselector/wallpaper-slice.frag.qsb" \
+        ${./caelestia/wallpaper-slice.frag}
+    '';
   });
   cli = fork.inputs.caelestia-cli.packages.${system}.default;
   lock = pkgs.writeShellScript "caelestia-lock-work" ''
