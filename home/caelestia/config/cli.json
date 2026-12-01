@@ -1,0 +1,7 @@
+{
+  "theme": {
+    "enableChromium": false,
+    "enableQt": true,
+    "iconTheme": "Colloid-Dark"
+  }
+}

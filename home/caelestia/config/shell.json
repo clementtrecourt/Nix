@@ -1,0 +1,230 @@
+{
+  "appearance": {
+    "anim": {
+      "durations": {
+        "scale": 0.35
+      }
+    },
+    "transparency": {
+      "enabled": true
+    }
+  },
+  "background": {
+    "desktopWidgets": {
+      "enabled": true,
+      "entries": [
+        {
+          "col": -1,
+          "enabled": false,
+          "id": "day",
+          "right": false,
+          "row": -1,
+          "type": "timeline"
+        },
+        {
+          "col": -1,
+          "enabled": false,
+          "id": "palette",
+          "right": false,
+          "row": -1,
+          "type": "tones"
+        }
+      ],
+      "hideWithWindows": true
+    }
+  },
+  "bar": {
+    "position": "Left",
+    "workspaces": {
+      "perMonitor": true,
+      "showUnoccupied": true,
+      "shown": 9
+    }
+  },
+  "border": {
+    "rounding": 28
+  },
+  "dashboard": {
+    "align": "Center",
+    "edge": "Top",
+    "showClockSeconds": true,
+    "widgets": [
+      {
+        "enabled": true,
+        "id": "weather",
+        "zone": "top"
+      },
+      {
+        "enabled": true,
+        "id": "profile",
+        "zone": "top"
+      },
+      {
+        "enabled": true,
+        "id": "clock",
+        "zone": "bottom"
+      },
+      {
+        "enabled": true,
+        "id": "calendar",
+        "zone": "bottom"
+      },
+      {
+        "enabled": true,
+        "id": "resources",
+        "zone": "bottom"
+      },
+      {
+        "enabled": true,
+        "id": "media",
+        "zone": "right"
+      }
+    ]
+  },
+  "general": {
+    "apps": {
+      "audio": [
+        "pwvucontrol"
+      ],
+      "explorer": [
+        "kitty",
+        "-e",
+        "yazi"
+      ],
+      "playback": [
+        "mpv"
+      ],
+      "terminal": [
+        "kitty"
+      ]
+    }
+  },
+  "hotCorners": {
+    "size": 10
+  },
+  "launcher": {
+    "align": "Center",
+    "edge": "Bottom"
+  },
+  "lock": {
+    "blur": 0.82,
+    "enableSessionControls": true,
+    "statusEntries": [
+      {
+        "enabled": false,
+        "id": "battery"
+      },
+      {
+        "enabled": true,
+        "id": "network"
+      },
+      {
+        "enabled": true,
+        "id": "bluetooth"
+      }
+    ],
+    "useWallpaper": true
+  },
+  "notch": {
+    "align": "Center"
+  },
+  "osd": {
+    "side": "Right"
+  },
+  "services": {
+    "clockFormat": "TwentyFourHour"
+  },
+  "session": {
+    "commands": {
+      "logout": [
+        "hyprctl",
+        "dispatch",
+        "hl.dsp.exit()"
+      ]
+    }
+  },
+  "utilities": {
+    "bottomText": {
+      "enabled": false
+    },
+    "cards": {
+      "keepAwake": false,
+      "order": [
+        {
+          "id": "keepAwake",
+          "size": "normal"
+        },
+        {
+          "id": "recorder",
+          "size": "normal"
+        },
+        {
+          "id": "phoneShare",
+          "size": "normal"
+        },
+        {
+          "id": "quickToggles",
+          "size": "normal"
+        },
+        {
+          "id": "appVolumes",
+          "size": "normal"
+        }
+      ],
+      "quickToggles": true,
+      "recorder": false
+    },
+    "quickToggles": [
+      {
+        "enabled": false,
+        "id": "wifi",
+        "span": 1
+      },
+      {
+        "enabled": true,
+        "id": "bluetooth",
+        "span": 1
+      },
+      {
+        "enabled": true,
+        "id": "mic",
+        "span": 1
+      },
+      {
+        "enabled": false,
+        "id": "timer",
+        "span": 1
+      },
+      {
+        "enabled": true,
+        "id": "settings",
+        "span": 1
+      },
+      {
+        "enabled": true,
+        "id": "lock",
+        "span": 1
+      },
+      {
+        "enabled": true,
+        "id": "gameMode",
+        "span": 1
+      },
+      {
+        "enabled": true,
+        "id": "wallpaperPlaying",
+        "span": 1
+      },
+      {
+        "enabled": false,
+        "id": "dnd",
+        "span": 1
+      },
+      {
+        "enabled": false,
+        "id": "vpn",
+        "span": 1
+      }
+    ]
+  }
+}

@@ -43,13 +43,7 @@
     dms.url = "github:AvengeMedia/DankMaterialShell/master";
     # Écran de connexion DMS (même thème/fond que le shell), cf. modules/greeter.nix
     dms-greeter.url = "github:duxlabs-dev/dux-greeter/master";
-    # Prism : shell Rust de la session Hyprland Work (pkgs/prism, modules/hyprland-work.nix).
-    # Pas de flake en amont : simple source épinglée sur un tag de version.
-    # Retour à Caelestia : `git checkout avant-prism` (tag) ou la branche `caelestia`.
-    prism = {
-      url = "github:Hellcat5011/prism/v0.2.4";
-      flake = false;
-    };
+    cykler-caelestia.url = "github:cykler01/cykler-caelestia/d53607c5cbd01198a77ee5942ba5efda0f0f6e81";
 
     # super.engineering : workspace natif (GPUI) pour agents de code en parallèle.
     # Flake officiel, canal nightly ; paquet unfree autorisé par le flake lui-même.

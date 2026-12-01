@@ -1,6 +1,7 @@
 -- Réglages de la session Work portés depuis Niri.
 local nested = os.getenv("WORK_HYPRLAND_NESTED") == "1"
-local prism = "prism-ctl "
+local source = "caelestia-shell"
+local ipc = source .. " ipc call "
 local dsp = hl.dsp
 local workspacesPerMonitor = 9
 local workspaceOffsets = { ["DP-3"] = 0, ["HDMI-A-3"] = workspacesPerMonitor }
@@ -47,19 +48,12 @@ hl.config({
 })
 
 local configHome = os.getenv("XDG_CONFIG_HOME") or os.getenv("HOME") .. "/.config"
-dofile(configHome .. "/hypr/prism-colors.lua")
+dofile(configHome .. "/hypr/caelestia-colors.lua")
 
 hl.animation({ leaf = "global", enabled = true, speed = 1.6, bezier = "default" })
 hl.animation({ leaf = "windows", enabled = true, speed = 1.5, bezier = "default" })
 hl.animation({ leaf = "workspaces", enabled = true, speed = 1.8, bezier = "default" })
 hl.animation({ leaf = "layers", enabled = true, speed = 1.2, bezier = "default" })
-
--- Flou des cartes Prism (pas du voile plein écran ni des couches bureau/fond d'écran).
-hl.layer_rule({
-    match = { namespace = "^(prism-modal|prism-notification|prism-osd)$" },
-    blur = true,
-    ignore_alpha = 0.01,
-})
 
 hl.window_rule({ name = "keep-gaps", match = { class = ".*" }, suppress_event = "maximize" })
 hl.window_rule({
@@ -86,27 +80,21 @@ end
 run("T", "kitty")
 run("Return", "kitty")
 run("E", "kitty -e yazi")
-run("Space", prism .. "launcher toggle")
-run("A", prism .. "search toggle")
-run("SHIFT + Space", prism .. "search toggle")
-run("V", prism .. "clipboard toggle")
-run("Y", prism .. "wallpaper toggle")
-run("CTRL + N", prism .. "notif toggle")
-run("X", prism .. "power toggle")
+run("Space", ipc .. "drawers toggle launcher")
+run("A", ipc .. "drawers toggle launcher")
+run("V", "caelestia clipboard")
+run("Y", ipc .. "nexus openPage wallpaper")
+run("CTRL + N", ipc .. "drawers toggle sidebar")
+run("X", ipc .. "drawers toggle session")
 bind("Escape", function()
-    for _, card in ipairs({ "launcher", "search", "clipboard", "wallpaper", "notif", "power", "emoji", "settings", "keybinds" }) do
-        hl.exec_cmd(prism .. card .. " close")
+    hl.exec_cmd(ipc .. "overview close")
+    for _, drawer in ipairs({ "launcher", "session", "sidebar" }) do
+        hl.exec_cmd("if [ \"$(" .. ipc .. "drawers isOpen " .. drawer .. ")\" = 1 ]; then " .. ipc .. "drawers toggle " .. drawer .. "; fi")
     end
 end, { dont_inhibit = true })
-run("ALT + L", prism .. "lock lock", { dont_inhibit = true })
-run("O", prism .. "switcher show")
-run("Tab", prism .. "switcher show")
-run("ALT + E", prism .. "emoji toggle")
-run("ALT + C", prism .. "colorpicker toggle")
-run("ALT + comma", prism .. "settings toggle")
-run("ALT + slash", prism .. "keybinds toggle")
-run("SHIFT + R", prism .. "screenshot record")
-hl.bind("SHIFT + Print", dsp.exec_cmd(prism .. "screenshot screen"))
+run("ALT + L", ipc .. "lock lock", { dont_inhibit = true })
+run("O", ipc .. "overview toggle")
+run("Tab", ipc .. "overview toggle")
 run("SHIFT + B", "hyprshade-work toggle blue-light-filter")
 bind("SHIFT + E", dsp.exit())
 bind("Q", dsp.window.close())
@@ -209,17 +197,17 @@ bind("mouse:273", dsp.window.resize(), { mouse = true })
 local screenshot = [[dir="$HOME/Pictures/Screenshots"; mkdir -p "$dir" && ]]
 local filename = [["$dir/Screenshot from $(date '+%Y-%m-%d %H-%M-%S').png"]]
 local region = screenshot .. [[region=$(slurp) && grim -g "$region" ]] .. filename
-hl.bind("Print", dsp.exec_cmd(prism .. "screenshot toggle"))
+hl.bind("Print", dsp.exec_cmd(region))
 run("P", region)
 run("SHIFT + P", screenshot .. [[region=$(hyprctl activewindow -j | jq -er 'select(.at and .size) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"') && grim -g "$region" ]] .. filename)
 
 for key, action in pairs({
-    XF86AudioRaiseVolume = prism .. "osd volume +3%",
-    XF86AudioLowerVolume = prism .. "osd volume -3%",
-    XF86AudioMute = prism .. "osd volume mute",
+    XF86AudioRaiseVolume = "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 3%+",
+    XF86AudioLowerVolume = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 3%-",
+    XF86AudioMute = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
     XF86AudioMicMute = "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
-    XF86MonBrightnessUp = prism .. "osd brightness +5%",
-    XF86MonBrightnessDown = prism .. "osd brightness -5%",
+    XF86MonBrightnessUp = ipc .. "brightness set +5%",
+    XF86MonBrightnessDown = ipc .. "brightness set 5%-",
     XF86AudioNext = "playerctl next",
     XF86AudioPrev = "playerctl previous",
     XF86AudioPlay = "playerctl play-pause",
@@ -236,7 +224,7 @@ end
 
 hl.on("hyprland.start", function()
     if nested then
-        hl.exec_cmd("prismd")
+        hl.exec_cmd(source)
         return
     end
     hl.exec_cmd("zen-beta", { workspace = "1 silent" })
