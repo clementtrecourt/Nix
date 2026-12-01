@@ -83,6 +83,26 @@
 
 ---
 
+## 🖥️ Session Hyprland `work` : shell Prism
+
+La session Hyprland du PC `work` utilise [Prism](https://github.com/Hellcat5011/prism) (shell Rust),
+empaqueté dans `pkgs/prism` et branché dans `modules/hyprland-work.nix`. Niri garde son shell.
+
+* Réglages : `Super + Alt + ,` (ou `prism-ctl settings toggle`), stockés dans `~/.config/prism/config.json`.
+* Logs : `journalctl --user -u prismd -f`.
+* Nouvelle version : changer le tag de l'entrée `prism` dans `flake.nix`, puis `nix flake update prism`.
+
+**Revenir à Caelestia** (état du dépôt avant Prism, tag `avant-prism` / branche `caelestia`) :
+
+```bash
+cd ~/Nix
+# annule seulement le commit Prism (les commits ultérieurs sont gardés), puis nrs
+git revert --no-edit "$(git log -1 --format=%H --grep='remplacer Caelestia par Prism')"
+# ou revenir exactement à l'état d'avant : git switch caelestia && nrs
+```
+
+---
+
 ## 🔐 Gestion des Secrets (SOPS-Nix) & Ajout d'une Machine
 
 Tous les secrets (`secrets/secrets.yaml`) sont chiffrés avec le format `age` en utilisant les clés publiques SSH des machines autorisées.

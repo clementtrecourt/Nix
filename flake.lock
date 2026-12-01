@@ -1,29 +1,5 @@
 {
   "nodes": {
-    "caelestia-cli": {
-      "inputs": {
-        "caelestia-shell": [
-          "cykler-caelestia"
-        ],
-        "nixpkgs": [
-          "cykler-caelestia",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1795243217,
-        "narHash": "sha256-cw2UtI7X4a66YPJfVDAaJyb2vh4laQmO5BWyWRQ+Wgo=",
-        "owner": "caelestia-dots",
-        "repo": "cli",
-        "rev": "c4e1b09c2922ebe2f543f7298b91a10681160eec",
-        "type": "github"
-      },
-      "original": {
-        "owner": "caelestia-dots",
-        "repo": "cli",
-        "type": "github"
-      }
-    },
     "chaotic": {
       "inputs": {
         "flake-schemas": "flake-schemas",
@@ -41,28 +17,6 @@
       "original": {
         "type": "tarball",
         "url": "https://flakehub.com/f/chaotic-cx/nyx/%2A.tar.gz"
-      }
-    },
-    "cykler-caelestia": {
-      "inputs": {
-        "caelestia-cli": "caelestia-cli",
-        "m3shapes": "m3shapes",
-        "nixpkgs": "nixpkgs_2",
-        "quickshell": "quickshell"
-      },
-      "locked": {
-        "lastModified": 1795861356,
-        "narHash": "sha256-wx4oQ4xy3AD+aJvmrO4IM6ptoDHh+p1GI7y4o/2rYTk=",
-        "owner": "cykler01",
-        "repo": "cykler-caelestia",
-        "rev": "d53607c5cbd01198a77ee5942ba5efda0f0f6e81",
-        "type": "github"
-      },
-      "original": {
-        "owner": "cykler01",
-        "repo": "cykler-caelestia",
-        "rev": "d53607c5cbd01198a77ee5942ba5efda0f0f6e81",
-        "type": "github"
       }
     },
     "dank-qml-common": {
@@ -102,7 +56,7 @@
         "dank-qml-common": "dank-qml-common",
         "dux-qt-base": "dux-qt-base",
         "flake-compat": "flake-compat",
-        "nixpkgs": "nixpkgs_3"
+        "nixpkgs": "nixpkgs_2"
       },
       "locked": {
         "lastModified": 1795618101,
@@ -123,7 +77,7 @@
       "inputs": {
         "dank-qml-common": "dank-qml-common_2",
         "dux-qt-base": "dux-qt-base_2",
-        "nixpkgs": "nixpkgs_4"
+        "nixpkgs": "nixpkgs_3"
       },
       "locked": {
         "lastModified": 1795617485,
@@ -349,28 +303,6 @@
         "type": "github"
       }
     },
-    "m3shapes": {
-      "inputs": {
-        "nixpkgs": [
-          "cykler-caelestia",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1787906858,
-        "narHash": "sha256-YZelgEZflFNwGutX4/tIzBdbOeghJgE2oDw0uWYGxns=",
-        "owner": "soramanew",
-        "repo": "m3shapes",
-        "rev": "32ad9ce328bb77ed349b40a3be10ee9ea610b8ab",
-        "type": "github"
-      },
-      "original": {
-        "owner": "soramanew",
-        "repo": "m3shapes",
-        "rev": "32ad9ce328bb77ed349b40a3be10ee9ea610b8ab",
-        "type": "github"
-      }
-    },
     "microvm": {
       "inputs": {
         "nixpkgs": [
@@ -427,11 +359,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1795234589,
-        "narHash": "sha256-f/VVvxf5RsQgWVhUtefoca5ktVg0DA2bnkMOcmSnozo=",
+        "lastModified": 1792773339,
+        "narHash": "sha256-rZLrzrC6i+jnTAlvPZHogKDulY7WWDEv9hJeHieO7Zw=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+        "rev": "3ec636362e1816bc2f0888fa0fa2c69f1bc9e504",
         "type": "github"
       },
       "original": {
@@ -459,22 +391,6 @@
     },
     "nixpkgs_4": {
       "locked": {
-        "lastModified": 1792773339,
-        "narHash": "sha256-rZLrzrC6i+jnTAlvPZHogKDulY7WWDEv9hJeHieO7Zw=",
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "3ec636362e1816bc2f0888fa0fa2c69f1bc9e504",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixos",
-        "ref": "nixos-unstable",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixpkgs_5": {
-      "locked": {
         "lastModified": 1795234589,
         "narHash": "sha256-f/VVvxf5RsQgWVhUtefoca5ktVg0DA2bnkMOcmSnozo=",
         "owner": "NixOS",
@@ -489,25 +405,21 @@
         "type": "github"
       }
     },
-    "quickshell": {
-      "inputs": {
-        "nixpkgs": [
-          "cykler-caelestia",
-          "nixpkgs"
-        ]
-      },
+    "prism": {
+      "flake": false,
       "locked": {
-        "lastModified": 1792651682,
-        "narHash": "sha256-TiCGqLMpNIy7FERewgfKVluPsLVF96uc6x6xwZnMjdQ=",
-        "ref": "refs/heads/master",
-        "rev": "9b0f339b19057f4731bf3b48293307d7ef241671",
-        "revCount": 879,
-        "type": "git",
-        "url": "https://git.outfoxxed.me/outfoxxed/quickshell"
+        "lastModified": 1796062149,
+        "narHash": "sha256-fIPs5S03XcZDBpXd2emSRzRbjuNaJ4i4U76D+kYFos4=",
+        "owner": "Hellcat5011",
+        "repo": "prism",
+        "rev": "bc5def5876e60b4a714f3efd3be4bacabe5c5dfe",
+        "type": "github"
       },
       "original": {
-        "type": "git",
-        "url": "https://git.outfoxxed.me/outfoxxed/quickshell"
+        "owner": "Hellcat5011",
+        "ref": "v0.2.4",
+        "repo": "prism",
+        "type": "github"
       }
     },
     "qwerty-fr": {
@@ -529,7 +441,6 @@
     "root": {
       "inputs": {
         "chaotic": "chaotic",
-        "cykler-caelestia": "cykler-caelestia",
         "dms": "dms",
         "dms-greeter": "dms-greeter",
         "helium-flake": "helium-flake",
@@ -537,7 +448,8 @@
         "lazyvim": "lazyvim",
         "microvm": "microvm",
         "nix-index-database": "nix-index-database",
-        "nixpkgs": "nixpkgs_5",
+        "nixpkgs": "nixpkgs_4",
+        "prism": "prism",
         "qwerty-fr": "qwerty-fr",
         "spotx-nix": "spotx-nix",
         "super-engineering": "super-engineering",

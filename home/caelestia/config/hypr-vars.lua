@@ -1,3 +1,0 @@
-return {
-    windowRounding = 18,
-}
