@@ -1,24 +1,34 @@
 --- a/modules/wallpaperselector/Content.qml
 +++ b/modules/wallpaperselector/Content.qml
-@@ -33,7 +33,7 @@
+@@ -33,10 +33,9 @@
      // Indices into `entries` in display order
      property list<FileSystemEntry> entries
      property var order: []
 -    property real pos: 0
-+    property real animatedPosition: posTarget
      readonly property int count: order.length
      readonly property int current: count > 0 ? ((Math.round(posTarget) % count) + count) % count : 0
-     property real posTarget: 0
-@@ -83,7 +83,7 @@
+-    property real posTarget: 0
++    property int posTarget: 0
+     readonly property FileSystemEntry currentEntry: count > 0 ? entries[order[current]] : null
+ 
+     property bool filtersOn: true
+@@ -77,13 +76,13 @@
+     function step(delta: int): void {
+         if (count === 0 || applying)
+             return;
+-        posTarget = Math.round(posTarget) + delta;
++        posTarget = (current + delta + count) % count;
+     }
+ 
      // Offset from `pos` to item k, wrapped into (-n/2, n/2]
      function offsetOf(k: int): real {
          const n = count;
 -        let d = k - pos;
-+        let d = k - animatedPosition;
++        let d = k - current;
          d = ((d + n / 2) % n + n) % n - n / 2;
          return d;
      }
-@@ -146,41 +146,64 @@
+@@ -146,41 +145,56 @@
          forceActiveFocus();
      }
  
@@ -71,6 +81,13 @@
      }
  
 -    Behavior on pos {
+-        NumberAnimation {
+-            duration: 380
+-            easing.type: Easing.OutBack
+-            easing.overshoot: 0.9
+-        }
+-    }
+-    pos: posTarget
 +    WheelHandler {
 +        target: null
 +        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -91,19 +108,10 @@
 +                root.navigate(delta > 0 ? 1 : -1);
 +        }
 +    }
-+
-+    Behavior on animatedPosition {
-         NumberAnimation {
-             duration: 380
-             easing.type: Easing.OutBack
-             easing.overshoot: 0.9
-         }
-     }
--    pos: posTarget
  
      FileView {
          id: settingsFile
-@@ -234,15 +257,6 @@
+@@ -234,15 +248,6 @@
              else
                  root.closeRequested();
          }
@@ -129,3 +137,82 @@
      }
  
      Row {
+--- a/modules/wallpaperselector/Slice.qml
++++ b/modules/wallpaperselector/Slice.qml
+@@ -20,19 +20,16 @@
+ 
+     readonly property real skew: -0.25
+     readonly property real d: carousel.offsetOf(k)
+-    readonly property real nf: Math.max(carousel.count, 9)
+     readonly property real w0: carousel.width
+-    // Width as a share of the screen, 0.32 in the middle to 0.12
+-    readonly property real scaleW: Math.abs(d) <= 1 ? 0.32 + (0.12 - 0.32) * Math.abs(d) : 0.12
+-    readonly property real centreX: {
+-        const s = Math.abs(d);
+-        const dir = Math.sign(d);
+-        if (s <= 1)
+-            return 0.5 * w0 + dir * s * 0.225 * w0;
+-        const end = w0 * (0.1 + 0.0625 * nf);
+-        const span = Math.max(nf / 2 - 1, 1);
+-        return 0.5 * w0 + dir * (0.225 * w0 + (s - 1) / span * (end - 0.225 * w0));
+-    }
++    readonly property real centreWidth: 0.32 * w0
++    readonly property real sideWidth: 0.12 * w0
++    readonly property real distance: Math.abs(d)
++    readonly property real emphasis: Math.max(0, 1 - distance)
++    // Let adjacent slices overlap by one pixel to keep the desktop out of the seam.
++    readonly property real centreStep: (centreWidth + sideWidth) / 2 - 1
++    readonly property real sideStep: sideWidth - 1
++    readonly property real centreX: w0 / 2 + Math.sign(d)
++        * (Math.min(distance, 1) * centreStep + Math.max(0, distance - 1) * sideStep)
+     readonly property real sh: Math.abs(height * skew) / 2
+     readonly property bool isCurrent: Math.abs(d) < 0.5
+     readonly property bool showFilter: carousel.picking && k === carousel.current
+@@ -40,7 +37,7 @@
+     x: centreX - width / 2
+     y: carousel.panelY + (carousel.panelH - carousel.sliceH) / 2
+     z: 100 - Math.abs(d)
+-    width: w0 * scaleW
++    width: sideWidth + (centreWidth - sideWidth) * emphasis
+     height: carousel.sliceH
+     visible: x + width + sh >= 0 && x - sh <= w0
+ 
+@@ -73,10 +70,26 @@
+                 matrix: Qt.matrix4x4(1, -root.skew, 0, root.skew * root.height / 2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+             }
+ 
+-            Visual {
++            Image {
++                anchors.centerIn: parent
++                width: root.centreWidth + root.sh * 2
++                height: root.height
++                source: root.entry?.isImage ? root.entry.path : ""
++                // Animate the clip, keeping both the crop scale and the texture size fixed.
++                sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
++                asynchronous: false
++                autoTransform: true
++                fillMode: Image.PreserveAspectCrop
++            }
++
++            Loader {
+                 anchors.fill: parent
+-                source: root.entry?.path ?? ""
+-                playing: root.isCurrent && !root.carousel.picking
++                active: root.entry !== null && !root.entry.isImage
++
++                sourceComponent: Visual {
++                    source: root.entry?.path ?? ""
++                    playing: root.isCurrent && !root.carousel.picking
++                }
+             }
+ 
+             // The selected filter, large, on the wallpaper being applied
+@@ -123,7 +136,7 @@
+             anchors.fill: parent
+             color: "transparent"
+             border.color: Colours.palette.m3primary
+-            border.width: Math.max(0, (root.scaleW - 0.12) / 0.20 * 3)
++            border.width: Math.max(0, root.emphasis * 3)
+             visible: border.width > 0.05
+         }
+     }
