@@ -131,6 +131,9 @@
   "osd": {
     "side": "Right"
   },
+  "paths": {
+    "wallpaperDir": "~/Nix/Calyxo"
+  },
   "services": {
     "clockFormat": "TwentyFourHour"
   },
