@@ -7,7 +7,9 @@
 }: let
   fork = inputs.cykler-caelestia;
   system = pkgs.stdenv.hostPlatform.system;
-  shell = fork.packages.${system}.with-cli;
+  shell = fork.packages.${system}.with-cli.overrideAttrs (old: {
+    patches = (old.patches or []) ++ [./caelestia/wallpaper-navigation.patch];
+  });
   cli = fork.inputs.caelestia-cli.packages.${system}.default;
   lock = pkgs.writeShellScript "caelestia-lock-work" ''
     ${lib.getExe shell} ipc call lock lock

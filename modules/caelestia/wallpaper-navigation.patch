@@ -1,0 +1,131 @@
+--- a/modules/wallpaperselector/Content.qml
++++ b/modules/wallpaperselector/Content.qml
+@@ -33,7 +33,7 @@
+     // Indices into `entries` in display order
+     property list<FileSystemEntry> entries
+     property var order: []
+-    property real pos: 0
++    property real animatedPosition: posTarget
+     readonly property int count: order.length
+     readonly property int current: count > 0 ? ((Math.round(posTarget) % count) + count) % count : 0
+     property real posTarget: 0
+@@ -83,7 +83,7 @@
+     // Offset from `pos` to item k, wrapped into (-n/2, n/2]
+     function offsetOf(k: int): real {
+         const n = count;
+-        let d = k - pos;
++        let d = k - animatedPosition;
+         d = ((d + n / 2) % n + n) % n - n / 2;
+         return d;
+     }
+@@ -146,41 +146,64 @@
+         forceActiveFocus();
+     }
+ 
++    function navigate(delta: int): void {
++        if (root.applying)
++            return;
++        if (root.picking)
++            root.stepFilter(delta);
++        else
++            root.step(delta);
++    }
++
+     Keys.onPressed: event => {
+-        if (root.picking) {
+-            if (event.key === Qt.Key_Escape)
++        if (event.key === Qt.Key_Left || event.key === Qt.Key_Up)
++            root.navigate(-1);
++        else if (event.key === Qt.Key_Right || event.key === Qt.Key_Down)
++            root.navigate(1);
++        else if (event.key === Qt.Key_Escape) {
++            if (root.picking)
+                 root.picking = false;
+-            else if (event.key === Qt.Key_Left)
+-                root.stepFilter(-1);
+-            else if (event.key === Qt.Key_Right)
+-                root.stepFilter(1);
+-            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
++            else
++                root.closeRequested();
++        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
++            if (root.picking)
+                 root.apply(root.selectedFilter);
+             else
+-                return;
++                root.choose();
+         } else {
+-            if (event.key === Qt.Key_Escape)
+-                root.closeRequested();
+-            else if (event.key === Qt.Key_Left)
+-                root.step(-1);
+-            else if (event.key === Qt.Key_Right)
+-                root.step(1);
+-            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+-                root.choose();
+-            else
+-                return;
++            return;
+         }
+         event.accepted = true;
+     }
+ 
+-    Behavior on pos {
++    WheelHandler {
++        target: null
++        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
++        onWheel: event => {
++            const delta = event.angleDelta.y || event.pixelDelta.y;
++            if (delta !== 0)
++                root.navigate(delta < 0 ? 1 : -1);
++        }
++    }
++
++    WheelHandler {
++        target: null
++        orientation: Qt.Horizontal
++        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
++        onWheel: event => {
++            const delta = event.angleDelta.x || event.pixelDelta.x;
++            if (delta !== 0)
++                root.navigate(delta > 0 ? 1 : -1);
++        }
++    }
++
++    Behavior on animatedPosition {
+         NumberAnimation {
+             duration: 380
+             easing.type: Easing.OutBack
+             easing.overshoot: 0.9
+         }
+     }
+-    pos: posTarget
+ 
+     FileView {
+         id: settingsFile
+@@ -234,15 +257,6 @@
+             else
+                 root.closeRequested();
+         }
+-        onWheel: wheel => {
+-            const delta = wheel.angleDelta.y !== 0 ? -wheel.angleDelta.y : wheel.angleDelta.x;
+-            if (Math.abs(delta) < 1)
+-                return;
+-            if (root.picking)
+-                root.stepFilter(delta > 0 ? 1 : -1);
+-            else
+-                root.step(delta > 0 ? 1 : -1);
+-        }
+     }
+ 
+     StyledText {
+--- a/modules/wallpaperselector/FilterStrip.qml
++++ b/modules/wallpaperselector/FilterStrip.qml
+@@ -55,7 +55,6 @@
+     // Keeps clicks on the strip's own background from closing it
+     MouseArea {
+         anchors.fill: parent
+-        onWheel: wheel => root.carousel.stepFilter((wheel.angleDelta.y || -wheel.angleDelta.x) < 0 ? 1 : -1)
+     }
+ 
+     Row {
