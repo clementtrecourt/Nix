@@ -7,7 +7,13 @@
 }: let
   fork = inputs.cykler-caelestia;
   system = pkgs.stdenv.hostPlatform.system;
-  shell = fork.packages.${system}.with-cli.overrideAttrs (old: {
+  baseShell = fork.packages.${system}.with-cli;
+  imagePlugin = baseShell.plugin.overrideAttrs (old: {
+    patches = (old.patches or []) ++ [./caelestia/halftone.patch];
+  });
+  shell = baseShell.overrideAttrs (old: {
+    buildInputs = map (dep: if dep.outPath == baseShell.plugin.outPath then imagePlugin else dep) old.buildInputs;
+    passthru = old.passthru // {plugin = imagePlugin;};
     patches = (old.patches or []) ++ [./caelestia/wallpaper-navigation.patch];
     postInstall = (old.postInstall or "") + ''
       ${pkgs.qt6.qtshadertools}/bin/qsb --qt6 -o "$out/share/caelestia-shell/modules/wallpaperselector/wallpaper-slice.frag.qsb" \
