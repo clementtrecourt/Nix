@@ -60,7 +60,7 @@
     "workspaces": {
       "perMonitor": true,
       "showUnoccupied": true,
-      "shown": 9
+      "shown": 5
     }
   },
   "border": {

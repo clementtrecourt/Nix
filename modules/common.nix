@@ -35,11 +35,13 @@
     substituters = [
       "https://cache.nixos.org"
       "http://192.168.1.10:8081/main-cache"
+      "https://noctalia.cachix.org"
     ];
 
     trusted-public-keys = [
       "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
       "main-cache:sgv8zNRoeNIWhI18L7eyR7n/qHYA3HMqQq8mannz5kQ="
+      "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
     ];
   };
 
@@ -138,6 +140,7 @@
     ripgrep
     fd
     btop
+    antigravity-ide-fhs
     jq
     tree
     neovim

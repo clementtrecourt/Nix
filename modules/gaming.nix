@@ -3,6 +3,8 @@
   username = "clem";
   mountPoint = "/home/${username}/DeltaDrive";
 in {
+  imports = [./vds.nix];
+
   # 1. Autoriser les montages FUSE pour les utilisateurs non-root
   programs.fuse.userAllowOther = true;
 
@@ -16,7 +18,25 @@ in {
   };
   programs.gamescope.enable = true;
   programs.gamemode.enable = true;
-  hardware.bluetooth.enable = true;
+  hardware.bluetooth = {
+    enable = true;
+    powerOnBoot = true;
+    settings = {
+      General = {
+        # Niveau de batterie de la manette (et des casques) visible dans le système
+        Experimental = true;
+        # Reconnexion plus rapide quand on appuie sur le bouton PS
+        FastConnectable = true;
+        # Laisse la manette se ré-appairer/reconnecter sans prompt
+        JustWorksRepairing = "always";
+      };
+      Policy.AutoEnable = true;
+    };
+  };
+
+  # Manette PS5 (DualSense) : driver noyau hid-playstation
+  # -> vibrations, lightbar RGB, LEDs joueur, touchpad, gyroscope/accéléromètre, batterie
+  boot.kernelModules = ["hid-playstation" "uhid"];
   services.blueman.enable = true;
   services.flatpak.enable = true;
   programs.corectrl.enable = true;
@@ -40,6 +60,16 @@ in {
     nvtopPackages.amd
     lm_sensors
     aerion
+    # DualSense : lightbar, LEDs, batterie, micro-LED, gâchettes adaptatives
+    dualsensectl
+    trigger-control
+    # Remapping / profils / test de la manette
+    antimicrox
+    jstest-gtk
+    evtest
+    usbutils # lsusb
+    # Émulateur Switch (fork de Yuzu)
+    eden
   ];
 
   # 4. Service Systemd automatique de montage Dropbox

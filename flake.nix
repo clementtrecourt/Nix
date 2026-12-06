@@ -43,10 +43,11 @@
     dms.url = "github:AvengeMedia/DankMaterialShell/master";
     # Écran de connexion DMS (même thème/fond que le shell), cf. modules/greeter.nix
     dms-greeter.url = "github:duxlabs-dev/dux-greeter/master";
-    # Ma fork de Cykler Caelestia (branche clem, partie de d53607c) : + sélecteur de fonds
-    # d'écran de Prism avec filtres de couleur. Mise à jour : nouveau commit ici, puis
-    # `nix flake update cykler-caelestia`.
-    cykler-caelestia.url = "github:clementtrecourt/cykler-caelestia/983ce864a3acb1f44773fff5a68b6b16dbf436b8";
+    # Noctalia (v5) : shell de la session Hyprland (home/noctalia.nix).
+    # Version nightly : la branche `cachix` pointe toujours sur le dernier commit de main
+    # déjà compilé dans noctalia.cachix.org. Pas de "follows" pour garder le cache.
+    # Mise à jour à chaque nrs / nrt / nrb (alias dmsu, home/fish.nix).
+    noctalia.url = "github:noctalia-dev/noctalia/cachix";
 
     # super.engineering : workspace natif (GPUI) pour agents de code en parallèle.
     # Flake officiel, canal nightly ; paquet unfree autorisé par le flake lui-même.

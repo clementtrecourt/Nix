@@ -9,6 +9,7 @@
     ./hardware-configuration.nix
     ../../modules/common.nix
     ../../modules/gaming.nix
+    ../../modules/hyprland-work.nix
   ];
   networking.hostName = "home";
 
