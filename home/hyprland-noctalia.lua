@@ -250,8 +250,13 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("noctalia")
     if nested then return end
     hl.exec_cmd("zen-beta", { workspace = "1 silent" })
+    hl.exec_cmd("hyprshade-work on vibrance")
     hl.dispatch(dsp.focus({ workspace = 1 }))
 end)
 
--- For Noctalia Color templates
-require("noctalia").apply_theme()
+-- Un rechargement de la config efface le shader d'écran : on le remet (modules/hyprland-work.nix).
+if not nested then
+    hl.on("config.reloaded", function()
+        hl.exec_cmd("hyprshade-work on vibrance")
+    end)
+end

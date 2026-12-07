@@ -4,7 +4,22 @@
   lib,
   pkgs,
   ...
-}: {
+}: let
+  # Vibrance (saturation douce) en continu sous Hyprland ; la nuit, Noctalia ajoute son filtre.
+  vibrance = "0.35"; # force du shader (amont : 0.15)
+  hyprshade = pkgs.hyprshade.overrideAttrs (old: {
+    postInstall =
+      (old.postInstall or "")
+      + ''
+        substituteInPlace "$out/share/hyprshade/shaders/vibrance.glsl" \
+          --replace-fail 'const float VIB_VIBRANCE = 0.15;' 'const float VIB_VIBRANCE = ${vibrance};'
+      '';
+  });
+  # Nom distinct du hyprshade de niri (home/hyprshade.nix), lancé par hyprland-noctalia.lua.
+  shade = pkgs.writeShellScriptBin "hyprshade-work" ''
+    exec ${lib.getExe hyprshade} "$@"
+  '';
+in {
   programs.hyprland = {
     enable = true;
     withUWSM = true;
@@ -22,6 +37,7 @@
 
   home-manager.users.clem = {...}: {
     imports = [../home/noctalia.nix];
+    home.packages = [shade];
 
     # Les services de la session niri ne tournent pas sous Hyprland.
     systemd.user.services = {
