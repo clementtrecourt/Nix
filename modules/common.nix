@@ -22,6 +22,19 @@
   # ============================================
   # 2. Configuration Nix & Caches
   # ============================================
+  # CLIProxyAPI de debian-13 (192.168.1.10:8317, joint via Tailscale hors de la maison)
+  # republié en local : Zeron n'accepte une base URL HTTP que sur localhost.
+  # Base URL à utiliser : http://127.0.0.1:8317
+  systemd.user.services.cliproxy-forward = {
+    description = "Relais local vers CLIProxyAPI (debian-13)";
+    wantedBy = ["default.target"];
+    serviceConfig = {
+      ExecStart = "${pkgs.socat}/bin/socat TCP-LISTEN:8317,bind=127.0.0.1,reuseaddr,fork TCP:192.168.1.10:8317";
+      Restart = "always";
+      RestartSec = 5;
+    };
+  };
+
   virtualisation.docker.enable = true;
   nix.settings = {
     experimental-features = ["nix-command" "flakes"];

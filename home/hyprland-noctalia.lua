@@ -40,9 +40,9 @@ hl.config({
     decoration = {
         rounding = 20, rounding_power = 2,
         shadow = { enabled = true, range = 16, render_power = 3, offset = { 0, 3 } },
-        -- Flou partout : fenêtres légèrement translucides (plein écran opaque), menus et
-        -- popups floutés aussi. Sans xray, une fenêtre floute ce qui est vraiment derrière.
-        active_opacity = 0.9, inactive_opacity = 0.82, fullscreen_opacity = 1.0,
+        -- Fenêtres opaques, sauf kitty (règle "kitty-translucent") ; menus et popups
+        -- floutés. Sans xray, une fenêtre floute ce qui est vraiment derrière.
+        active_opacity = 1.0, inactive_opacity = 1.0, fullscreen_opacity = 1.0,
         blur = {
             enabled = true, xray = false, size = 6, passes = 3, vibrancy = 0.1696,
             new_optimizations = true, popups = true, popups_ignorealpha = 0.2,
@@ -93,6 +93,9 @@ hl.layer_rule({
 })
 -- Pas de flou sous les outils de sélection (zones de capture, pipette).
 hl.layer_rule({ name = "no-blur-selection", match = { namespace = "^(selection|hyprpicker|noctalia-screenshot.*)$" }, blur = false })
+
+-- Seul kitty reste translucide (actif 0.9, inactif 0.82).
+hl.window_rule({ name = "kitty-translucent", match = { class = "kitty" }, opacity = "0.9 0.82" })
 
 -- Restent opaques : vidéos, jeux, images.
 hl.window_rule({ name = "opaque-media", match = { content = "video" }, opaque = true })

@@ -10,6 +10,7 @@
     ../../modules/common.nix
     ../../modules/work.nix
     ../../modules/hyprland-work.nix
+    ../../modules/diffmed-tunnels
   ];
 
   boot = {

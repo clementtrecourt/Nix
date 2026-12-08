@@ -1,0 +1,12 @@
+--- a/common/rfb/CSecurityRSAAES.cxx	2026-12-08 11:10:17.681244987 +0100
++++ b/common/rfb/CSecurityRSAAES.cxx	2026-12-08 11:10:17.693845652 +0100
+@@ -234,6 +234,9 @@
+     "Fingerprint: %02x-%02x-%02x-%02x-%02x-%02x-%02x-%02x\n"
+     "Please verify that the information is correct and press \"Yes\". "
+     "Otherwise press \"No\"", f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
++  // Lancé par "vnc" à travers un tunnel SSH déjà authentifié : pas de question.
++  if (getenv("VNC_TRUST_SERVER_KEY"))
++    return;
+   if (!cc->showMsgBox(MsgBoxFlags::M_YESNO, title, text.c_str()))
+     throw auth_cancelled();
+ }
