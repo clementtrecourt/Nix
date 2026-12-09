@@ -7,6 +7,7 @@
 }: {
   imports = [
     ./zen-browser.nix
+    ./helium.nix # Helium : flags Wayland/GPU, VA-API, préchargement
     ./display.nix
     ./fonts.nix
     ./greeter.nix
@@ -175,7 +176,6 @@
     attic-client
     (callPackage ./t3code-nightly {}) # T3 Code, canal Nightly
     (callPackage ./zeron {}) # Zeron, pilotage des agents de code
-    inputs.helium-flake.packages.${system}.default
     mpvpaper
   ];
 }

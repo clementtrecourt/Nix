@@ -1,0 +1,7 @@
+{
+  "manifest_version": 3,
+  "name": "Instant links",
+  "version": "1.0",
+  "description": "Pre-renders same-site links on hover so clicks open instantly.",
+  "content_scripts": [{"matches": ["http://*/*", "https://*/*"], "js": ["rules.js"], "run_at": "document_idle"}]
+}
