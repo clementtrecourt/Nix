@@ -76,7 +76,7 @@ in {
       package = pkgs.colloid-icon-theme;
     };
     font = {
-      name = "SF Pro Text";
+      name = "Noto Sans";
       size = 11;
     };
     gtk3.extraConfig.gtk-application-prefer-dark-theme = 1;
@@ -90,8 +90,8 @@ in {
     "org/gnome/desktop/interface" = {
       color-scheme = "prefer-dark";
       # Polices lues par GTK4/libadwaita, les portails et les apps GNOME
-      font-name = "SF Pro Text 11";
-      document-font-name = "SF Pro Text 11";
+      font-name = "Noto Sans 11";
+      document-font-name = "Noto Sans 11";
       monospace-font-name = "SF Mono 11";
       # Rendu selon la densité de l'écran de l'hôte (modules/display.nix)
       font-antialiasing =
@@ -130,7 +130,7 @@ in {
   in ''
     run mkdir -p "$(dirname "${conf}")"
     run touch "${conf}"
-    ${set "general" "SF Pro Text"}
+    ${set "general" "Noto Sans"}
     ${set "fixed" "SF Mono"}
     run ${pkgs.crudini}/bin/crudini --ini-options=nospace --set "${conf}" Appearance icon_theme Colloid-Dark
   '');

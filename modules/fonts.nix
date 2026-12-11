@@ -1,17 +1,15 @@
-# Typographie système : famille Apple partout, quel que soit le toolkit.
+# Typographie système, quel que soit le toolkit :
 #
-#   sans-serif  -> SF Pro Text  (bascule auto sur SF Pro Display à partir de 20 pt)
+#   sans-serif  -> Noto Sans    (aussi à la place de toute police sans empattement nommée :
+#                                Segoe UI, Arial, Calibri, SF Pro, Inter, Roboto...)
 #   serif       -> New York     (Small / Medium / Large / ExtraLarge selon la taille)
 #   monospace   -> SF Mono      (variante Nerd Font : icônes de prompt incluses)
 #   emoji       -> Apple Color Emoji
 #   repli       -> Noto (CJK, scripts rares), Symbols Nerd Font (icônes)
 #
-# Exception, le contenu Windows/web (Outlook, Office, mails) :
-#   - Arial, Helvetica, Times, Courier, Calibri, Cambria, Georgia -> clones aux mêmes
-#     dimensions (Liberation, Carlito, Caladea, Gelasio, via 30-metric-aliases) : avec
-#     SF Pro à la place, les largeurs changent et tableaux / retours à la ligne cassent ;
-#   - Segoe UI, Aptos, Verdana, Tahoma, Roboto... -> Inter, dessinée pour l'écran
-#     et plus nette que SF Pro sur un 1080p.
+# Serif et mono du contenu Windows/web (Times, Courier, Cambria, Georgia) -> clones aux
+# mêmes dimensions (Liberation, Caladea, Gelasio, via 30-metric-aliases) : sinon les
+# largeurs changent et tableaux / retours à la ligne des mails cassent.
 #
 # Rendu selon la densité de l'écran (my.display, cf. modules/display.nix) :
 #   - basse densité (24" 1080p ~92 ppp) : le lissage gris façon macOS y est flou ;
@@ -51,15 +49,12 @@ in {
     enableDefaultPackages = false;
 
     packages = with pkgs; [
-      appleFonts.sf-pro
       appleFonts.sf-mono
       appleFonts.new-york
       appleFonts.apple-emoji
 
-      # Contenu Windows/web (cf. en-tête)
-      inter
+      # Serif / mono du contenu Windows/web (cf. en-tête)
       liberation_ttf
-      carlito
       caladea
       gelasio
 
@@ -88,7 +83,7 @@ in {
       defaultFonts = {
         # Apple Color Emoji juste après la police principale : sinon un 😀 dans du
         # texte prend le premier repli qui a le glyphe (emoji monochrome moche).
-        sansSerif = ["SF Pro Text" "Apple Color Emoji" "Noto Sans" "Noto Sans CJK SC" "Symbols Nerd Font"];
+        sansSerif = ["Noto Sans" "Apple Color Emoji" "Noto Sans CJK SC" "Symbols Nerd Font"];
         serif = ["New York Small" "Apple Color Emoji" "Noto Serif" "Noto Serif CJK SC"];
         monospace = ["SF Mono" "Apple Color Emoji" "Noto Sans Mono" "Noto Sans Mono CJK SC" "Symbols Nerd Font Mono"];
         emoji = ["Apple Color Emoji"];
@@ -98,34 +93,40 @@ in {
         <?xml version="1.0"?>
         <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
         <fontconfig>
-          <!-- Polices "système" demandées par les sites web, Electron, GTK, Qt... -->
-          ${replaceAll "SF Pro Text" [
+          <!-- Toute police sans empattement demandée par les sites web, Electron, GTK, Qt... -->
+          ${replaceAll "Noto Sans" [
           "system-ui"
           "ui-sans-serif"
+          "ui-rounded"
           "-apple-system"
           "BlinkMacSystemFont"
           ".AppleSystemUIFont"
           "San Francisco"
           "SF Pro"
+          "SF Pro Text"
+          "SF Pro Display"
+          "Helvetica"
+          "Helvetica Neue"
+          "Arial"
+          "Liberation Sans"
+          "Segoe UI"
+          "Segoe UI Variable"
+          "Segoe UI Web (West European)"
+          "Aptos"
+          "Calibri"
+          "Carlito"
+          "Roboto"
+          "Inter"
+          "Open Sans"
           "Noto Sans UI"
           "Ubuntu"
           "Cantarell"
           "Adwaita Sans"
           "DejaVu Sans"
-          "Lucida Grande"
-        ]}
-          ${replaceAll "Inter" [
-          "Segoe UI"
-          "Segoe UI Variable"
-          "Segoe UI Web (West European)"
-          "Aptos"
-          "Helvetica Neue"
-          "Roboto"
-          "Open Sans"
           "Verdana"
           "Tahoma"
+          "Lucida Grande"
         ]}
-          ${replaceAll "SF Pro Rounded" ["ui-rounded"]}
           ${replaceAll "New York Small" [
           "ui-serif"
           "DejaVu Serif"
@@ -160,7 +161,6 @@ in {
         ]}
 
           <!-- Tailles optiques, comme sur macOS -->
-          ${opticalSize "SF Pro Text" "SF Pro Display" 20}
           ${opticalSize "New York Small" "New York Medium" 20}
           ${opticalSize "New York Medium" "New York Large" 35}
           ${opticalSize "New York Large" "New York ExtraLarge" 60}

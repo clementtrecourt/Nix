@@ -281,10 +281,10 @@
     # -- TYPO (cf. modules/fonts.nix) -------------------------------------
     # Firefox a ses propres polices par défaut : on les aligne sur le système.
     "font.default.x-western" = "sans-serif";
-    "font.name.sans-serif.x-western" = "SF Pro Text";
+    "font.name.sans-serif.x-western" = "Noto Sans";
     "font.name.serif.x-western" = "New York Small";
     "font.name.monospace.x-western" = "SF Mono";
-    "font.name.sans-serif.x-unicode" = "SF Pro Text";
+    "font.name.sans-serif.x-unicode" = "Noto Sans";
     "font.name.serif.x-unicode" = "New York Small";
     "font.name.monospace.x-unicode" = "SF Mono";
     "font.name-list.emoji" = "Apple Color Emoji";

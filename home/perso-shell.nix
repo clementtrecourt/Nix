@@ -118,7 +118,7 @@ in {
       icon_theme=Colloid-Dark
 
       [Fonts]
-      general="SF Pro Text,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+      general="Noto Sans,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
       fixed="SF Mono,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
     '';
   };

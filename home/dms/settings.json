@@ -89,7 +89,7 @@
   "currentThemeCategory": "dynamic",
   "currentThemeName": "dynamic",
   "customThemeFile": "",
-  "displayFontFamily": "SF Pro Display",
+  "displayFontFamily": "Noto Sans",
   "dockConfigs": [
     {
       "id": "dock",
@@ -165,10 +165,10 @@
       ]
     }
   ],
-  "fontFamily": "SF Pro Text",
+  "fontFamily": "Noto Sans",
   "fontWeight": 500,
   "launcherStyle": "island",
-  "lockScreenFontFamily": "SF Pro Display",
+  "lockScreenFontFamily": "Noto Sans",
   "monoFontFamily": "SF Mono",
   "niriLayoutBorderSize": 2,
   "niriLayoutGapsOverride": 10,
