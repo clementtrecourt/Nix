@@ -6,6 +6,13 @@
 #   emoji       -> Apple Color Emoji
 #   repli       -> Noto (CJK, scripts rares), Symbols Nerd Font (icônes)
 #
+# Exception, le contenu Windows/web (Outlook, Office, mails) :
+#   - Arial, Helvetica, Times, Courier, Calibri, Cambria, Georgia -> clones aux mêmes
+#     dimensions (Liberation, Carlito, Caladea, Gelasio, via 30-metric-aliases) : avec
+#     SF Pro à la place, les largeurs changent et tableaux / retours à la ligne cassent ;
+#   - Segoe UI, Aptos, Verdana, Tahoma, Roboto... -> Inter, dessinée pour l'écran
+#     et plus nette que SF Pro sur un 1080p.
+#
 # Rendu selon la densité de l'écran (my.display, cf. modules/display.nix) :
 #   - basse densité (24" 1080p ~92 ppp) : le lissage gris façon macOS y est flou ;
 #     sous-pixel + hinting léger donnent un texte net ;
@@ -48,6 +55,13 @@ in {
       appleFonts.sf-mono
       appleFonts.new-york
       appleFonts.apple-emoji
+
+      # Contenu Windows/web (cf. en-tête)
+      inter
+      liberation_ttf
+      carlito
+      caladea
+      gelasio
 
       # Repli : alphabets non latins, CJK, symboles
       noto-fonts
@@ -93,33 +107,27 @@ in {
           ".AppleSystemUIFont"
           "San Francisco"
           "SF Pro"
-          "Helvetica"
-          "Helvetica Neue"
-          "Arial"
-          "Liberation Sans"
-          "Segoe UI"
-          "Segoe UI Variable"
-          "Roboto"
-          "Inter"
-          "Open Sans"
           "Noto Sans UI"
           "Ubuntu"
           "Cantarell"
           "Adwaita Sans"
           "DejaVu Sans"
+          "Lucida Grande"
+        ]}
+          ${replaceAll "Inter" [
+          "Segoe UI"
+          "Segoe UI Variable"
+          "Segoe UI Web (West European)"
+          "Aptos"
+          "Helvetica Neue"
+          "Roboto"
+          "Open Sans"
           "Verdana"
           "Tahoma"
-          "Calibri"
-          "Lucida Grande"
         ]}
           ${replaceAll "SF Pro Rounded" ["ui-rounded"]}
           ${replaceAll "New York Small" [
           "ui-serif"
-          "Times"
-          "Times New Roman"
-          "Liberation Serif"
-          "Georgia"
-          "Cambria"
           "DejaVu Serif"
           "Noto Serif Display"
         ]}
@@ -128,9 +136,6 @@ in {
           "SFMono-Regular"
           "Menlo"
           "Monaco"
-          "Courier"
-          "Courier New"
-          "Liberation Mono"
           "Consolas"
           "Cascadia Code"
           "Cascadia Mono"
