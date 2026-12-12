@@ -61,7 +61,7 @@ Singleton {
             property string nightMode: "auto"
             property int nightFrom: 18
             property int nightTo: 7
-            property int nightTemp: 4000
+            property int nightTemp: 3000
         }
     }
 
