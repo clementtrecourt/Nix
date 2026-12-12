@@ -1,8 +1,8 @@
--- Session Hyprland (home et work) avec le shell Noctalia (home/noctalia.nix).
--- Raccourcis Noctalia : `noctalia msg --help` liste toutes les commandes IPC.
+-- Session Hyprland (home et work) avec le shell Verre (home/verre.nix).
+-- Raccourcis du shell : hl.dsp.global("verre:<nom>"), noms dans home/verre/shell.qml (actions).
 local nested = os.getenv("WORK_HYPRLAND_NESTED") == "1"
-local ipc = "noctalia msg "
 local dsp = hl.dsp
+local function verre(name) return dsp.global("verre:" .. name) end
 -- Bureaux fixes par écran : Super+1..5 -> écran principal, Super+6..9 et 0 -> BenQ.
 -- Super+N va toujours au même bureau, quel que soit l'écran actif.
 local workspaceRanges = {
@@ -68,12 +68,12 @@ if not nested then
     end
 end
 
--- Couleurs des bordures suivant le thème Noctalia (modèle « hyprland » activé dans Noctalia).
-local noctaliaColors = configHome .. "/hypr/noctalia.lua"
-local colorsFile = io.open(noctaliaColors, "r")
+-- Couleurs des bordures : l'accent du shell, tiré du fond d'écran (écrit par Verre, Theme.qml).
+local verreColors = configHome .. "/hypr/verre.lua"
+local colorsFile = io.open(verreColors, "r")
 if colorsFile then
     colorsFile:close()
-    local ok, theme = pcall(dofile, noctaliaColors)
+    local ok, theme = pcall(dofile, verreColors)
     if ok and type(theme) == "table" and theme.apply_theme then theme.apply_theme() end
 end
 
@@ -84,15 +84,11 @@ hl.animation({ leaf = "layers", enabled = true, speed = 1.2, bezier = "default" 
 
 -- Les autres surfaces (menus d'autres applis, notifications, sélecteurs…) floutées aussi.
 hl.layer_rule({ name = "blur-all-layers", match = { namespace = ".*" }, blur = true, ignore_alpha = 0.3 })
--- Noctalia anime ses propres surfaces : pas d'animation Hyprland par-dessus, mais du flou.
-local noctaliaLayers = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$"
-hl.layer_rule({ name = "noctalia-no-anim", match = { namespace = noctaliaLayers }, no_anim = true })
-hl.layer_rule({
-    name = "noctalia-blur", match = { namespace = noctaliaLayers },
-    ignore_alpha = 0.5, blur = true, blur_popups = true, xray = true,
-})
--- Pas de flou sous les outils de sélection (zones de capture, pipette).
-hl.layer_rule({ name = "no-blur-selection", match = { namespace = "^(selection|hyprpicker|noctalia-screenshot.*)$" }, blur = false })
+-- Verre anime ses propres surfaces et les peint en noir opaque : ni animation Hyprland par-dessus,
+-- ni flou (sur des calques plein écran, le flou se calculait pour rien à chaque image).
+hl.layer_rule({ name = "verre-layers", match = { namespace = "^verre.*" }, no_anim = true, blur = false })
+-- Pas de flou sous la pipette.
+hl.layer_rule({ name = "no-blur-selection", match = { namespace = "^(selection|hyprpicker)$" }, blur = false })
 
 -- Seul kitty reste translucide (actif 0.9, inactif 0.82).
 hl.window_rule({ name = "kitty-translucent", match = { class = "kitty" }, opacity = "0.9 0.82" })
@@ -104,10 +100,6 @@ hl.window_rule({
     name = "opaque-apps",
     match = { class = [[(mpv|vlc|steam_app_.*|gamescope|.*\.exe|org\.gnome\.Loupe|imv|com\.obsproject\.Studio)]] },
     opaque = true,
-})
-hl.window_rule({
-    name = "noctalia-settings", match = { class = "dev.noctalia.Noctalia" },
-    float = true, size = "monitor_w*0.5625 monitor_h*0.85",
 })
 
 hl.window_rule({ name = "keep-gaps", match = { class = ".*" }, suppress_event = "maximize" })
@@ -135,20 +127,18 @@ end
 run("T", "kitty")
 run("Return", "kitty")
 run("E", "kitty -e yazi")
-run("Space", ipc .. "panel-toggle launcher")
-run("A", ipc .. "panel-toggle launcher")
-run("V", ipc .. "panel-toggle clipboard")
-run("Y", ipc .. "panel-toggle wallpaper")
-run("SHIFT + Y", ipc .. "wallpaper-random")
-run("S", ipc .. "panel-toggle control-center")
-run("CTRL + N", ipc .. "panel-toggle control-center")
-run("comma", ipc .. "settings-toggle")
-run("X", ipc .. "panel-toggle session")
-run("Escape", ipc .. "panel-close", { dont_inhibit = true })
-run("ALT + L", ipc .. "session lock", { dont_inhibit = true })
-run("N", ipc .. "notification-dnd-toggle")
-run("SHIFT + C", ipc .. "color-pick")
-run("SHIFT + B", ipc .. "nightlight-force-toggle")
+bind("Space", verre("launcher"))
+bind("A", verre("launcher"))
+bind("V", verre("clipboard"))
+bind("Y", verre("walls"))
+bind("S", verre("settings"))
+bind("comma", verre("settings"))
+bind("CTRL + N", verre("notifs"))
+bind("N", verre("dnd"))
+bind("X", verre("power"))
+bind("ALT + L", verre("lock"), { dont_inhibit = true })
+run("SHIFT + C", "hyprpicker -a")
+bind("SHIFT + B", verre("night"))
 -- Helium reste ouvert dans un workspace caché : Super+B l'affiche en une image, sans relancer le navigateur.
 bind("B", dsp.workspace.toggle_special("browser"))
 bind("SHIFT + E", dsp.exit())
@@ -167,8 +157,6 @@ bind("W", dsp.group.toggle())
 bind("CTRL + O", dsp.focus({ monitor = "+1" }))
 bind("SHIFT + O", dsp.window.move({ monitor = "+1", follow = true }))
 run("CTRL + P", [[sleep 0.2; hyprctl dispatch 'hl.dsp.dpms({ action = "off" })']])
-hl.bind("ALT + Tab", dsp.exec_cmd(ipc .. "window-switcher hold"))
-hl.bind("ALT + SHIFT + Tab", dsp.exec_cmd(ipc .. "window-switcher hold reverse"))
 
 for _, direction in ipairs({
     { "Left", "H", "l", "left" }, { "Right", "L", "r", "right" },
@@ -229,30 +217,31 @@ bind("SHIFT + equal", dsp.window.resize({ x = 0, y = 50, relative = true }))
 bind("mouse:272", dsp.window.drag(), { mouse = true })
 bind("mouse:273", dsp.window.resize(), { mouse = true })
 
--- Captures Noctalia (enregistrées et copiées selon Réglages > Captures d'écran).
-hl.bind("Print", dsp.exec_cmd(ipc .. "screenshot-region"))
-run("P", ipc .. "screenshot-region")
-run("SHIFT + P", ipc .. "screenshot-window")
-run("CTRL + SHIFT + P", ipc .. "screenshot-fullscreen")
+-- Captures Verre : écran figé, survol + clic = fenêtre, glisser = zone, presse-papiers seul ;
+-- Maj ajoute flèches, cadres et crayon avant la copie ; Ctrl+Maj = écran entier dans un fichier.
+hl.bind("Print", verre("shot"))
+bind("P", verre("shot"))
+bind("SHIFT + P", verre("draw"))
+bind("CTRL + SHIFT + P", verre("screen"))
 
--- Volume et luminosité via Noctalia : l'OSD s'affiche.
+-- Volume et lecture via Verre (jauge sous l'horloge) ; luminosité directe (écrans à rétroéclairage seulement).
 for key, action in pairs({
-    XF86AudioRaiseVolume = ipc .. "volume-up",
-    XF86AudioLowerVolume = ipc .. "volume-down",
-    XF86AudioMute = ipc .. "volume-mute",
-    XF86AudioMicMute = ipc .. "mic-mute",
-    XF86MonBrightnessUp = ipc .. "brightness-up",
-    XF86MonBrightnessDown = ipc .. "brightness-down",
-    XF86AudioNext = ipc .. "media next",
-    XF86AudioPrev = ipc .. "media previous",
-    XF86AudioPlay = ipc .. "media toggle",
-    XF86AudioPause = ipc .. "media toggle",
+    XF86AudioRaiseVolume = verre("volumeUp"),
+    XF86AudioLowerVolume = verre("volumeDown"),
+    XF86AudioMute = verre("mute"),
+    XF86AudioMicMute = verre("micMute"),
+    XF86AudioNext = verre("next"),
+    XF86AudioPrev = verre("prev"),
+    XF86AudioPlay = verre("play"),
+    XF86AudioPause = verre("play"),
+    XF86MonBrightnessUp = dsp.exec_cmd("brightnessctl set 5%+"),
+    XF86MonBrightnessDown = dsp.exec_cmd("brightnessctl set 5%-"),
 }) do
-    hl.bind(key, dsp.exec_cmd(action), { locked = true, repeating = key:match("Volume$") ~= nil or key:match("Brightness") ~= nil })
+    hl.bind(key, action, { locked = true, repeating = key:match("Volume$") ~= nil or key:match("Brightness") ~= nil })
 end
 
 hl.on("hyprland.start", function()
-    hl.exec_cmd("noctalia")
+    hl.exec_cmd("qs -c verre")
     if nested then return end
     hl.exec_cmd("zen-beta", { workspace = "1 silent" })
     hl.exec_cmd("helium", { workspace = "special:browser silent" })
