@@ -32,11 +32,12 @@ Scope {
         pam.start()
     }
 
-    NumberAnimation {
+    // Darkening is monotonic; the recede itself bounces (spatial curve overshoots).
+    property real recede: 0
+    ParallelAnimation {
         id: close
-        target: l; property: "shut"; to: 1
-        duration: Verre.ms(700)
-        easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
+        NumberAnimation { target: l; property: "shut"; from: 0; to: 1; duration: Verre.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.3, 0, 0.8, 0.15, 1, 1] }
+        NumberAnimation { target: l; property: "recede"; from: 0; to: 1; duration: Verre.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Verre.spatial }
         // The session lock only goes up once the screen is fully black, so the swap is invisible.
         onFinished: { l.locked = true; l.phase = "idle" }
     }
@@ -95,8 +96,8 @@ Scope {
                         readonly property bool hasContent: view.hasContent
                         anchors.fill: parent
                         color: "transparent"
-                        scale: 1 - .1 * l.shut
-                        radius: 48 * l.shut
+                        scale: 1 - .12 * l.recede
+                        radius: 48 * Math.max(0, l.recede)
                         opacity: Math.pow(1 - l.shut, 1.6)
                         ScreencopyView {
                             id: view
@@ -120,7 +121,7 @@ Scope {
             Item {
                 anchors.fill: parent
                 opacity: page.seg(0, .55) * page.opacity
-                scale: 1.08 - .08 * page.seg(0, 1)
+                scale: 1.12 - .1 * page.back(0, .8)
                 Image {
                     id: blurSource
                     anchors.fill: parent
@@ -150,8 +151,11 @@ Scope {
                 // One timeline for the entrance: the wallpaper settles, the clock tightens,
                 // then the date and the field.
                 property real enter: 0
-                function seg(a, b) { const t = Math.max(0, Math.min(1, (enter - a) / (b - a))); return 1 - Math.pow(1 - t, 3) }
-                NumberAnimation { id: entry; target: page; property: "enter"; from: 0; to: 1; duration: Verre.ms(1200) }
+                function at(a, b) { return Math.max(0, Math.min(1, (enter - a) / (b - a))) }
+                function seg(a, b) { return 1 - Math.pow(1 - at(a, b), 3) }
+                // Ease-out-back: passes the target and settles, the bounce of the entrance.
+                function back(a, b) { const t = at(a, b) - 1; return 1 + 2.9 * t * t * t + 1.9 * t * t }
+                NumberAnimation { id: entry; target: page; property: "enter"; from: 0; to: 1; duration: Verre.ms(640) }
                 Component.onCompleted: entry.start()
                 opacity: l.phase === "opening" ? 0 : 1
                 Behavior on opacity { NumberAnimation { duration: Verre.ms(260) } }
@@ -175,13 +179,14 @@ Scope {
                         font.family: Verre.face
                         font.pixelSize: 150
                         font.weight: Font.Light
-                        font.letterSpacing: 36 * (1 - page.seg(.12, .85))
-                        opacity: page.seg(.12, .7)
+                        font.letterSpacing: 36 * (1 - page.back(.05, .8))
+                        scale: .86 + .14 * page.back(.05, .8)
+                        opacity: page.seg(.05, .45)
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: Qt.locale("fr_FR").toString(clock.date, "dddd d MMMM")
-                        opacity: page.seg(.28, .75)
+                        opacity: page.seg(.25, .65)
                         color: Verre.mute
                         font.family: Verre.face
                         font.pixelSize: 20
@@ -190,7 +195,8 @@ Scope {
                     Rectangle {
                         id: pill
                         anchors.horizontalCenter: parent.horizontalCenter
-                        opacity: page.seg(.35, .8)
+                        opacity: page.seg(.32, .7)
+                        scale: .8 + .2 * page.back(.32, 1)
                         // Follows the dots' own animated widths, so it glides in both directions.
                         width: Math.max(220, dots.width + 52)
                         height: 56
