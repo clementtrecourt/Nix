@@ -6,6 +6,8 @@ import Quickshell.Widgets
 Item {
     id: w
     property bool active: false
+    // Screen showing the picker: sizes the copies and receives the preview.
+    required property var output
     anchors.fill: parent
     property var items: []
     // Thumbnails stay in GPU memory while delegates live; drop them once the drawer has slid away.
@@ -23,7 +25,7 @@ Item {
 
     Process {
         id: reader
-        command: ["python3", Verre.control, "walls", Math.round(Verre.screen.width * (Verre.screen.devicePixelRatio || 1)) + "x" + Math.round(Verre.screen.height * (Verre.screen.devicePixelRatio || 1))]
+        command: ["python3", Verre.control, "walls", Math.round(w.output.width * (w.output.devicePixelRatio || 1)) + "x" + Math.round(w.output.height * (w.output.devicePixelRatio || 1))]
         stdout: StdioCollector {
             onStreamFinished: {
                 w.items = JSON.parse(text || "[]")
@@ -54,7 +56,7 @@ Item {
         interval: 60
         onTriggered: {
             const item = w.shown[grid.currentIndex]
-            if (w.active && item) Verre.preview(item.path === Verre.cfg.wallpaper ? null : item)
+            if (w.active && item) Verre.preview(item.path === Verre.cfg.wallpaper ? null : item, w.output.name)
         }
     }
     // Cleared a moment after closing, once the backdrop has read a just-saved choice.

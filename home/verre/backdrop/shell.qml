@@ -27,7 +27,7 @@ ShellRoot {
             property string wallpaper: root.home + "/Pictures/Wallpapers/1222.png"
         }
     }
-    // The picker writes "original<TAB>screen-sized copy" here; empty = back to the setting.
+    // The picker writes "original<TAB>screen-sized copy<TAB>its screen"; empty = back to the setting.
     FileView {
         id: previewFile
         path: Quickshell.env("XDG_RUNTIME_DIR") + "/verre-wallpaper-preview"
@@ -89,8 +89,8 @@ ShellRoot {
             // One expression per value: split across properties, "previewing" could turn true
             // before the path arrived, and the empty path's failed load swallowed the first preview.
             readonly property var wanted: {
-                const [key, copy] = root.previewLine.split("\t")
-                const on = modelData === root.target && key !== ""
+                const [key, copy, where] = root.previewLine.split("\t")
+                const on = key !== "" && (where ? modelData.name === where : modelData === root.target)
                 return { previewing: on, key: on ? key : cfg.wallpaper, source: "file://" + (on ? copy || key : cfg.wallpaper) }
             }
             readonly property bool previewing: wanted.previewing
@@ -151,10 +151,10 @@ ShellRoot {
         }
     }
 
-    // A set per screen object: a closed layer surface never comes back when its screen does
-    // (see the main shell), so a returning screen gets new windows.
+    // A set per screen object, on every screen: a closed layer surface never comes back when
+    // its screen does (see the main shell), so a returning screen gets new windows.
     Variants {
-        model: root.target ? [root.target] : []
+        model: Quickshell.screens
         delegate: Scope {
             id: margins
             required property var modelData

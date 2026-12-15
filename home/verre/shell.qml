@@ -22,9 +22,6 @@ ShellRoot {
     readonly property var player: Mpris.players.values.find(p => p.isPlaying) ?? Mpris.players.values[0] ?? null
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property string volume: !sink?.audio ? "—" : sink.audio.muted ? "×" : Math.round(sink.audio.volume * 100) + "%"
-    readonly property var spaces: Hyprland.workspaces.values
-        .filter(w => w.monitor?.name === target.name && w.id > 0)
-        .sort((a, b) => a.id - b.id).map(w => w.name)
     readonly property var source: Pipewire.defaultAudioSource
     PwObjectTracker { objects: [root.sink, root.source].filter(n => n) }
     SystemClock { id: clock; precision: SystemClock.Minutes }
@@ -74,7 +71,7 @@ ShellRoot {
     }
     IpcHandler {
         target: "verre"
-        function open(name: string): void { Verre.stage = name }
+        function open(name: string): void { Verre.open(name) }
         function close(): void { Verre.stage = "" }
         function lock(): void { locker.lock() }
         function status(): string {
@@ -84,19 +81,27 @@ ShellRoot {
         }
     }
 
-    // A screen that goes away (the work monitor unplugs itself in standby) closes its layer
-    // surfaces, and Quickshell 0.3.2 never shows a closed window again when the screen
-    // returns: build a fresh panel for each screen object instead of moving one.
+    // A frame on every screen. One panel per screen object: a screen that goes away (the work
+    // monitor unplugs itself in standby) closes its layer surfaces, and Quickshell 0.3.2 never
+    // shows a closed window again when the screen returns.
     Variants {
-        model: root.target ? [root.target] : []
+        model: Quickshell.screens
         delegate: PanelWindow {
             id: panel
             required property var modelData
             screen: modelData
+            // The open drawer lives on one screen; alerts follow the focused monitor.
+            readonly property bool here: Verre.stageScreen === modelData.name
+            readonly property bool focused: Verre.focusName === modelData.name
+            readonly property var monitor: Hyprland.monitorFor(modelData)
+            readonly property string desk: monitor?.activeWorkspace?.name ?? "·"
+            readonly property var spaces: Hyprland.workspaces.values
+                .filter(w => w.monitor?.name === modelData.name && w.id > 0)
+                .sort((a, b) => a.id - b.id).map(w => w.name)
             color: "transparent"
             WlrLayershell.namespace: "verre"
             WlrLayershell.layer: WlrLayer.Top
-            WlrLayershell.keyboardFocus: Verre.modal ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: here && Verre.modal ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
             anchors { top: true; bottom: true; left: true; right: true }
             // At rest only the corners take input; with a drawer open the whole screen does,
@@ -160,27 +165,27 @@ ShellRoot {
 
             // Grows and shrinks with the number of matches.
             Drawer {
-                edge: "top"; open: Verre.stage === "launcher"; length: 560; depth: launcher.wanted
+                edge: "top"; open: panel.here && Verre.stage === "launcher"; length: 560; depth: launcher.wanted
                 Behavior on depth { NumberAnimation { duration: Verre.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Verre.spatial } }
-                Launcher { id: launcher; active: Verre.stage === "launcher" }
+                Launcher { id: launcher; active: panel.here && Verre.stage === "launcher" }
             }
-            Drawer { edge: "top"; open: Verre.stage === "walls"; length: 1180; depth: 560
-                Walls { active: Verre.stage === "walls" } }
-            Drawer { edge: "left"; open: Verre.stage === "clipboard"; length: 640; depth: 440
-                Clipboard { active: Verre.stage === "clipboard" } }
-            Drawer { edge: "right"; open: Verre.stage === "power"; length: 410; depth: 220
-                Power { active: Verre.stage === "power" } }
-            Drawer { edge: "right"; open: Verre.stage === "settings"; length: 790; depth: 400
-                Settings { active: Verre.stage === "settings" } }
-            Drawer { edge: "right"; open: Verre.stage === "notifs"; start: root.radius + root.edge + 10; length: 620; depth: 420
-                Notifs { active: Verre.stage === "notifs" } }
+            Drawer { edge: "top"; open: panel.here && Verre.stage === "walls"; length: 1180; depth: 560
+                Walls { output: panel.modelData; active: panel.here && Verre.stage === "walls" } }
+            Drawer { edge: "left"; open: panel.here && Verre.stage === "clipboard"; length: 640; depth: 440
+                Clipboard { active: panel.here && Verre.stage === "clipboard" } }
+            Drawer { edge: "right"; open: panel.here && Verre.stage === "power"; length: 410; depth: 220
+                Power { active: panel.here && Verre.stage === "power" } }
+            Drawer { edge: "right"; open: panel.here && Verre.stage === "settings"; length: 790; depth: 400
+                Settings { active: panel.here && Verre.stage === "settings" } }
+            Drawer { edge: "right"; open: panel.here && Verre.stage === "notifs"; start: root.radius + root.edge + 10; length: 620; depth: 420
+                Notifs { active: panel.here && Verre.stage === "notifs" } }
             // Vertical volume gauge in the notification spot under the clock; popups slide
             // below it while it shows.
             readonly property real alertTop: root.radius + root.edge + 10
             Drawer {
                 id: osdDrawer
                 edge: "right"; start: panel.alertTop
-                open: Verre.osdShown && Verre.stage !== "notifs"
+                open: panel.focused && Verre.osdShown && !(panel.here && Verre.stage === "notifs")
                 length: 220; depth: 58; fillet: 16; round: 24
                 Item {
                     anchors { fill: parent; margins: 14 }
@@ -211,7 +216,7 @@ ShellRoot {
             // Short confirmations ("Capture copiée"…), in the same spot as notifications.
             Drawer {
                 id: noticeDrawer
-                edge: "right"; open: Verre.noticeShown && Verre.stage !== "notifs"
+                edge: "right"; open: panel.focused && Verre.noticeShown && !(panel.here && Verre.stage === "notifs")
                 start: panel.alertTop + (osdDrawer.open ? osdDrawer.span + 6 : 0)
                 Behavior on start { NumberAnimation { duration: Verre.ms(380); easing.type: Easing.BezierSpline; easing.bezierCurve: Verre.spatial } }
                 length: 52; depth: note.implicitWidth + 44; fillet: 16; round: 22
@@ -223,7 +228,7 @@ ShellRoot {
                 edge: "right"
                 start: panel.alertTop + (osdDrawer.open ? osdDrawer.span + 6 : 0) + (noticeDrawer.open ? noticeDrawer.span + 6 : 0)
                 Behavior on start { NumberAnimation { duration: Verre.ms(380); easing.type: Easing.BezierSpline; easing.bezierCurve: Verre.spatial } }
-                open: Verre.popups.length > 0 && Verre.stage !== "notifs"
+                open: panel.focused && Verre.popups.length > 0 && !(panel.here && Verre.stage === "notifs")
                 depth: 400; length: Math.max(80, pops.implicitHeight + 28)
                 Behavior on length { NumberAnimation { duration: Verre.ms(380); easing.type: Easing.BezierSpline; easing.bezierCurve: Verre.spatial } }
                 Column {
@@ -231,17 +236,19 @@ ShellRoot {
                     x: 14; y: 14; width: parent.width - 28
                     spacing: 8
                     Repeater {
-                        model: Verre.popups
+                        // One screen only: each card's timer drops the notification, and hovering
+                    // must pause the only copy.
+                    model: panel.focused ? Verre.popups : []
                         delegate: NotifCard { required property var modelData; n: modelData; popup: true; width: pops.width }
                     }
                 }
             }
-            Drawer { edge: "top"; open: Verre.stage === "capture"; length: 480; depth: 120
-                Capture { id: capture; active: Verre.stage === "capture" } }
-            Connections { target: Verre; function onCaptureNow(key) { capture.run(key) } }
+            Drawer { edge: "top"; open: panel.here && Verre.stage === "capture"; length: 480; depth: 120
+                Capture { id: capture; active: panel.here && Verre.stage === "capture" } }
+            Connections { target: Verre; function onCaptureNow(key) { if (panel.focused) capture.run(key) } }
             Drawer {
                 id: recDrawer
-                edge: "top"; open: Verre.recording && Verre.stage !== "capture"; length: 150; depth: 40; fillet: 16; round: 18
+                edge: "top"; open: panel.focused && Verre.recording && !(panel.here && Verre.stage === "capture"); length: 150; depth: 40; fillet: 16; round: 18
                 MouseArea {
                     anchors.fill: parent
                     onClicked: Verre.act(["stop"])
@@ -277,7 +284,7 @@ ShellRoot {
                 readonly property bool card: title !== ""
                 property bool onRight: false
                 property bool lower: false
-                readonly property bool opened: Verre.stage === key
+                readonly property bool opened: panel.here && Verre.stage === key
                 readonly property int size: root.radius + root.edge
                 x: onRight ? panel.width - width : 0
                 y: lower ? panel.height - height : 0
@@ -285,26 +292,26 @@ ShellRoot {
                 height: opened ? 104 : size
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                onEntered: if (card && !Verre.modal) Verre.stage = key
+                onEntered: if (card && !Verre.modal) Verre.open(key, panel.modelData.name)
                 onExited: if (opened) Verre.stage = ""
                 function stepDesk(next) { Hyprland.dispatch('hl.dsp.focus({ workspace = "' + (next ? "m+1" : "m-1") + '" })') }
                 onClicked: event => {
-                    if (key === "desks") Verre.stage = "launcher"
-                    else if (key === "time") Verre.stage = event.button === Qt.RightButton ? "capture" : "notifs"
+                    if (key === "desks") Verre.open("launcher", panel.modelData.name)
+                    else if (key === "time") Verre.open(event.button === Qt.RightButton ? "capture" : "notifs", panel.modelData.name)
                     else if (key === "music") event.button === Qt.RightButton ? root.player?.next() : root.player?.togglePlaying()
-                    else if (key === "sound") Verre.stage = event.button === Qt.RightButton ? "power" : "settings"
+                    else if (key === "sound") Verre.open(event.button === Qt.RightButton ? "power" : "settings", panel.modelData.name)
                 }
                 onWheel: event => {
                     if (key === "desks") stepDesk(event.angleDelta.y < 0)
                     else if (key === "sound") root.nudge(Math.sign(event.angleDelta.y) * .02)
                 }
                 Repeater {
-                    model: corner.key === "desks" ? root.spaces.length : corner.label.length
+                    model: corner.key === "desks" ? panel.spaces.length : corner.label.length
                     delegate: Item {
                         required property int index
                         readonly property bool dot: corner.key === "desks"
-                        readonly property bool active: dot && root.spaces[index] === root.desk
-                        readonly property int count: dot ? root.spaces.length : corner.label.length
+                        readonly property bool active: dot && panel.spaces[index] === panel.desk
+                        readonly property int count: dot ? panel.spaces.length : corner.label.length
                         readonly property real angle: 45 + (index - (count - 1) / 2) * Math.min(17, 54 / Math.max(1, count - 1)) * (corner.onRight ? -1 : 1)
                         readonly property real distance: corner.size * .62
                         readonly property real dx: Verre.cfg.inset + distance * (1 - Math.cos(angle * Math.PI / 180))
@@ -366,7 +373,7 @@ ShellRoot {
                 scale: show ? 1 : 0
                 Behavior on scale { NumberAnimation { duration: Verre.ms(360); easing.type: Easing.BezierSpline; easing.bezierCurve: Verre.spatial } }
             }
-            Corner { id: desks; key: "desks"; label: root.desk }
+            Corner { id: desks; key: "desks"; label: panel.desk }
             Corner { id: time; key: "time"; onRight: true; label: Qt.formatTime(clock.date, "HH:mm") }
             Corner { id: music; key: "music"; lower: true; label: ""; title: root.player?.trackTitle || "Musique"; detail: root.player?.trackArtist || "Aucune lecture" }
             Corner { id: sound; key: "sound"; lower: true; onRight: true; label: ""; title: "Son  " + root.volume; detail: "Clic : réglages · droit : alimentation" }

@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Services.Notifications
 
 // Shared state: settings on disk, wallpaper colours, the open panel, motion curves.
@@ -18,7 +19,12 @@ Singleton {
     property string stage: ""
     readonly property var drawers: ["launcher", "clipboard", "walls", "power", "capture", "settings", "notifs"]
     readonly property bool modal: drawers.includes(stage)
-    function toggle(name) { stage = stage === name ? "" : name }
+    // Every screen has a frame; a drawer opens on one: where it was called from (a corner),
+    // else the focused monitor (keys, IPC).
+    property string stageScreen: ""
+    readonly property string focusName: Hyprland.focusedMonitor?.name ?? screen?.name ?? ""
+    function open(name, where) { stageScreen = where || focusName; stage = name }
+    function toggle(name) { if (stage === name) stage = ""; else open(name) }
     signal lockNow()
     SystemClock { id: minutes; precision: SystemClock.Minutes }
     function nightHours(h) {
@@ -72,10 +78,11 @@ Singleton {
     // Wallpaper picker preview, read by the backdrop process; "" = show the saved wallpaper.
     FileView { id: previewFile; path: Quickshell.env("XDG_RUNTIME_DIR") + "/verre-wallpaper-preview" }
     // Never empty: an empty write does not create the file and the backdrop would warn.
-    // item = a picker entry ({path, screen, thumb}) or null to go back to the saved wallpaper.
+    // item = a picker entry ({path, screen, thumb}) or null to go back to the saved wallpaper;
+    // where = name of the screen showing the picker.
     property string previewThumb: ""
-    function preview(item) {
-        previewFile.setText((item ? item.path + "\t" + item.screen : "") + "\n")
+    function preview(item, where) {
+        previewFile.setText((item ? item.path + "\t" + item.screen + "\t" + where : "") + "\n")
         previewThumb = item ? item.thumb : ""
     }
     Component.onCompleted: preview(null)

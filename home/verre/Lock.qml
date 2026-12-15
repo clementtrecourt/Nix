@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.Pam
@@ -109,6 +110,33 @@ Scope {
         WlSessionLockSurface {
             color: Verre.surface
             SystemClock { id: clock; precision: SystemClock.Seconds }
+            // The wallpaper, blurred and dimmed, fades in on the black the shutter leaves.
+            Item {
+                anchors.fill: parent
+                opacity: page.shown ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Verre.ms(l.phase === "opening" ? 260 : 900); easing.type: Easing.BezierSpline; easing.bezierCurve: Verre.decel } }
+                Image {
+                    id: blurSource
+                    anchors.fill: parent
+                    visible: false
+                    // The 400 px thumbnail: blurred anyway, and decodes in a few ms. Not cached:
+                    // same-sized screens would share one transient texture (one stays black).
+                    source: "file://" + (Verre.cfg.wallpaperThumb || Verre.cfg.wallpaper)
+                    sourceSize.width: 480
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: false
+                }
+                MultiEffect {
+                    anchors.fill: parent
+                    source: blurSource
+                    blurEnabled: true
+                    blur: 1
+                    blurMax: 64
+                    saturation: .15
+                }
+                Rectangle { anchors.fill: parent; color: "#000000"; opacity: .38 }
+            }
             Item {
                 id: page
                 anchors.fill: parent
