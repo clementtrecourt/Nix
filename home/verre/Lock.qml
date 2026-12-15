@@ -2,11 +2,10 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Widgets
 import Quickshell.Services.Pam
 
-// Lock: a frozen copy of each screen recedes into the black, the session lock engages on
-// it, and the blurred wallpaper comes forward with the clock. Typed keys live here so every screen
+// Lock: the desktop fades to black, the session lock engages on it, and the blurred
+// wallpaper comes forward with the clock. Typed keys live here so every screen
 // shows the same dots.
 Scope {
     id: l
@@ -21,23 +20,19 @@ Scope {
         reopen.stop()
         if (instant) { shut = 1; locked = true; phase = "idle"; return }
         phase = "closing"
-        // Starts once a screen copy has a frame; the timer covers a copy that never comes.
-        noCopy.restart()
+        close.restart()
     }
-    function go() { if (phase === "closing" && !close.running && shut === 0) { noCopy.stop(); close.restart() } }
-    Timer { id: noCopy; interval: 400; onTriggered: l.go() }
     function submit() {
         if (!typed.length || pam.active) return
         phase = "checking"
         pam.start()
     }
 
-    // Darkening is monotonic; the recede itself bounces (spatial curve overshoots).
-    property real recede: 0
-    ParallelAnimation {
+    NumberAnimation {
         id: close
-        NumberAnimation { target: l; property: "shut"; from: 0; to: 1; duration: Verre.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.3, 0, 0.8, 0.15, 1, 1] }
-        NumberAnimation { target: l; property: "recede"; from: 0; to: 1; duration: Verre.ms(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Verre.spatial }
+        target: l; property: "shut"; from: 0; to: 1
+        duration: Verre.ms(300)
+        easing.type: Easing.BezierSpline; easing.bezierCurve: Verre.accel
         // The session lock only goes up once the screen is fully black, so the swap is invisible.
         onFinished: { l.locked = true; l.phase = "idle" }
     }
@@ -73,42 +68,14 @@ Scope {
             id: shutter
             required property var modelData
             screen: modelData
-            visible: l.phase === "closing" || l.shut > 0.001
+            visible: l.shut > 0.001
             color: "transparent"
             WlrLayershell.namespace: "verre-shutter"
             WlrLayershell.layer: WlrLayer.Overlay
             exclusionMode: ExclusionMode.Ignore
             anchors { top: true; bottom: true; left: true; right: true }
             mask: Region {}
-            readonly property bool closing: l.phase === "closing"
-            Item {
-                anchors.fill: parent
-                // Transparent until the copy has a frame (the capture must see the desktop, not
-                // this window); without a copy the black simply fades in.
-                readonly property bool copied: shutter.closing && !!copy.item && copy.item.hasContent
-                Rectangle { anchors.fill: parent; color: Verre.surface; opacity: parent.copied ? 1 : l.shut }
-                // A fresh copy for each lock; dropped once the lock is up.
-                Loader {
-                    id: copy
-                    anchors.fill: parent
-                    active: shutter.closing
-                    sourceComponent: ClippingRectangle {
-                        readonly property bool hasContent: view.hasContent
-                        anchors.fill: parent
-                        color: "transparent"
-                        scale: 1 - .12 * l.recede
-                        radius: 48 * Math.max(0, l.recede)
-                        opacity: Math.pow(1 - l.shut, 1.6)
-                        ScreencopyView {
-                            id: view
-                            anchors.fill: parent
-                            captureSource: shutter.modelData
-                            live: false
-                            onHasContentChanged: if (hasContent) l.go()
-                        }
-                    }
-                }
-            }
+            Rectangle { anchors.fill: parent; color: Verre.surface; opacity: l.shut }
         }
     }
 
