@@ -1,19 +1,19 @@
 import QtQuick
-import QtQuick.Shapes
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Widgets
 import Quickshell.Services.Pam
 
-// Lock: the frame closes over the desktop toward the centre, the session lock engages on
-// the black it leaves, and unlocking reopens it. Typed keys live here so every screen
+// Lock: a frozen copy of each screen recedes into the black, the session lock engages on
+// it, and the blurred wallpaper comes forward with the clock. Typed keys live here so every screen
 // shows the same dots.
 Scope {
     id: l
     property bool locked: false
     property string typed: ""
     property string phase: "idle"   // idle | closing | checking | wrong | opening
-    property real shut: 0           // 0 = frame at rest, 1 = closed in the middle
+    property real shut: 0           // 0 = desktop, 1 = all black
 
     function lock(instant) {
         if (locked || phase === "closing") return
@@ -21,8 +21,11 @@ Scope {
         reopen.stop()
         if (instant) { shut = 1; locked = true; phase = "idle"; return }
         phase = "closing"
-        close.restart()
+        // Starts once a screen copy has a frame; the timer covers a copy that never comes.
+        noCopy.restart()
     }
+    function go() { if (phase === "closing" && !close.running && shut === 0) { noCopy.stop(); close.restart() } }
+    Timer { id: noCopy; interval: 400; onTriggered: l.go() }
     function submit() {
         if (!typed.length || pam.active) return
         phase = "checking"
@@ -32,8 +35,8 @@ Scope {
     NumberAnimation {
         id: close
         target: l; property: "shut"; to: 1
-        duration: Verre.ms(620)
-        easing.type: Easing.BezierSpline; easing.bezierCurve: Verre.emphasized
+        duration: Verre.ms(700)
+        easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
         // The session lock only goes up once the screen is fully black, so the swap is invisible.
         onFinished: { l.locked = true; l.phase = "idle" }
     }
@@ -69,36 +72,39 @@ Scope {
             id: shutter
             required property var modelData
             screen: modelData
-            visible: l.shut > 0.001
+            visible: l.phase === "closing" || l.shut > 0.001
             color: "transparent"
             WlrLayershell.namespace: "verre-shutter"
             WlrLayershell.layer: WlrLayer.Overlay
             exclusionMode: ExclusionMode.Ignore
             anchors { top: true; bottom: true; left: true; right: true }
             mask: Region {}
-            // The hole starts as the frame's opening, then shrinks around the centre and
-            // rounds into a pill before vanishing.
-            readonly property real e: Verre.cfg.edge
-            readonly property real q: Math.max(0, 1 - l.shut)
-            readonly property real hw: Math.max(0, (width - 2 * e) * q)
-            readonly property real hh: Math.max(0, (height - 2 * e) * q)
-            readonly property real rad: Math.min(hw, hh) / 2 * Math.min(1, l.shut * 1.6)
-                + Math.min(Verre.cfg.radius, Math.min(hw, hh) / 2) * Math.max(0, 1 - l.shut * 1.6)
-            Shape {
+            readonly property bool closing: l.phase === "closing"
+            Item {
                 anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    fillColor: Verre.surface
-                    fillRule: ShapePath.OddEvenFill
-                    strokeWidth: 0
-                    strokeColor: "transparent"
-                    PathRectangle { x: -2; y: -2; width: shutter.width + 4; height: shutter.height + 4 }
-                    PathRectangle {
-                        x: (shutter.width - shutter.hw) / 2
-                        y: (shutter.height - shutter.hh) / 2
-                        width: shutter.hw
-                        height: shutter.hh
-                        radius: shutter.rad
+                // Transparent until the copy has a frame (the capture must see the desktop, not
+                // this window); without a copy the black simply fades in.
+                readonly property bool copied: shutter.closing && !!copy.item && copy.item.hasContent
+                Rectangle { anchors.fill: parent; color: Verre.surface; opacity: parent.copied ? 1 : l.shut }
+                // A fresh copy for each lock; dropped once the lock is up.
+                Loader {
+                    id: copy
+                    anchors.fill: parent
+                    active: shutter.closing
+                    sourceComponent: ClippingRectangle {
+                        readonly property bool hasContent: view.hasContent
+                        anchors.fill: parent
+                        color: "transparent"
+                        scale: 1 - .1 * l.shut
+                        radius: 48 * l.shut
+                        opacity: Math.pow(1 - l.shut, 1.6)
+                        ScreencopyView {
+                            id: view
+                            anchors.fill: parent
+                            captureSource: shutter.modelData
+                            live: false
+                            onHasContentChanged: if (hasContent) l.go()
+                        }
                     }
                 }
             }
@@ -113,8 +119,8 @@ Scope {
             // The wallpaper, blurred and dimmed, fades in on the black the shutter leaves.
             Item {
                 anchors.fill: parent
-                opacity: page.shown ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Verre.ms(l.phase === "opening" ? 260 : 900); easing.type: Easing.BezierSpline; easing.bezierCurve: Verre.decel } }
+                opacity: page.seg(0, .55) * page.opacity
+                scale: 1.08 - .08 * page.seg(0, 1)
                 Image {
                     id: blurSource
                     anchors.fill: parent
@@ -141,14 +147,14 @@ Scope {
                 id: page
                 anchors.fill: parent
                 focus: true
-                // Grows out of the point where the shutter closed.
-                property bool ready: false
-                Component.onCompleted: ready = true
-                readonly property bool shown: ready && l.phase !== "opening"
-                opacity: shown ? 1 : 0
-                scale: shown ? 1 : .82
-                Behavior on opacity { NumberAnimation { duration: Verre.ms(l.phase === "opening" ? 260 : 420) } }
-                Behavior on scale { NumberAnimation { duration: Verre.ms(l.phase === "opening" ? 260 : 560); easing.type: Easing.BezierSpline; easing.bezierCurve: l.phase === "opening" ? Verre.accel : Verre.spatial } }
+                // One timeline for the entrance: the wallpaper settles, the clock tightens,
+                // then the date and the field.
+                property real enter: 0
+                function seg(a, b) { const t = Math.max(0, Math.min(1, (enter - a) / (b - a))); return 1 - Math.pow(1 - t, 3) }
+                NumberAnimation { id: entry; target: page; property: "enter"; from: 0; to: 1; duration: Verre.ms(1200) }
+                Component.onCompleted: entry.start()
+                opacity: l.phase === "opening" ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: Verre.ms(260) } }
                 Keys.onPressed: event => {
                     if (l.phase === "checking" || l.phase === "opening") return
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) l.submit()
@@ -169,10 +175,13 @@ Scope {
                         font.family: Verre.face
                         font.pixelSize: 150
                         font.weight: Font.Light
+                        font.letterSpacing: 36 * (1 - page.seg(.12, .85))
+                        opacity: page.seg(.12, .7)
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: Qt.locale("fr_FR").toString(clock.date, "dddd d MMMM")
+                        opacity: page.seg(.28, .75)
                         color: Verre.mute
                         font.family: Verre.face
                         font.pixelSize: 20
@@ -181,6 +190,7 @@ Scope {
                     Rectangle {
                         id: pill
                         anchors.horizontalCenter: parent.horizontalCenter
+                        opacity: page.seg(.35, .8)
                         // Follows the dots' own animated widths, so it glides in both directions.
                         width: Math.max(220, dots.width + 52)
                         height: 56
