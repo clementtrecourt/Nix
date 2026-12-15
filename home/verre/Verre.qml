@@ -31,6 +31,7 @@ Singleton {
         say(adapter.nightMode === "auto" ? "Filtre automatique" : adapter.nightMode === "on" ? "Filtre de lumière bleue" : "Filtre coupé")
     }
     signal shootNow()
+    signal captureNow(string key)
     property bool recording: false
     property string notice: ""
 
@@ -104,6 +105,8 @@ Singleton {
     readonly property var spatial: [0.38, 1.21, 0.22, 1, 1, 1]
     readonly property var emphasized: [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82, 0.25, 1, 1, 1]
     readonly property var accel: [0.3, 0, 0.8, 0.15, 1, 1]
+    // Settles without overshoot: for motion repeated under the user's fingers (typing).
+    readonly property var decel: [0.05, 0.7, 0.1, 1, 1, 1]
     function ms(n) { return Math.round(n / Math.max(.25, adapter.speed)) }
 
     // Apps get their own scope: restarting the shell must not kill what it launched.

@@ -39,7 +39,8 @@ hl.config({
     dwindle = { preserve_split = true },
     decoration = {
         rounding = 20, rounding_power = 2,
-        shadow = { enabled = true, range = 16, render_power = 3, offset = { 0, 3 } },
+        -- Discrete : courte et transparente (défaut Hyprland ee1a1a1a, quasi opaque).
+        shadow = { enabled = true, range = 8, render_power = 3, offset = { 0, 2 }, color = "rgba(00000055)" },
         -- Fenêtres opaques, sauf kitty (règle "kitty-translucent") ; menus et popups
         -- floutés. Sans xray, une fenêtre floute ce qui est vraiment derrière.
         active_opacity = 1.0, inactive_opacity = 1.0, fullscreen_opacity = 1.0,

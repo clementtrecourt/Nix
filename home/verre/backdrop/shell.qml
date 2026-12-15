@@ -58,6 +58,9 @@ ShellRoot {
             width: layer.win.width; height: layer.win.height
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
+            // Same-sized screens share one cached pixmap, and with transient images the first
+            // window to upload it frees the CPU copy: the other screen stayed black (work).
+            cache: false
             sourceSize: layer.win.pixels
             // Settles from a slight zoom while the circle opens.
             scale: 1.06 - .06 * layer.open
@@ -148,23 +151,17 @@ ShellRoot {
         }
     }
 
+    // A set per screen object: a closed layer surface never comes back when its screen does
+    // (see the main shell), so a returning screen gets new windows.
     Variants {
-        model: ["left", "right", "top", "bottom"]
-        delegate: PanelWindow {
-            required property string modelData
-            screen: root.target
-            WlrLayershell.namespace: "verre-margin-" + modelData
-            color: "transparent"
-            mask: Region {}
-            anchors {
-                top: modelData !== "bottom"
-                bottom: modelData !== "top"
-                left: modelData !== "right"
-                right: modelData !== "left"
-            }
-            implicitWidth: Math.max(1, cfg.edge)
-            implicitHeight: Math.max(1, cfg.edge)
-            exclusiveZone: cfg.edge
+        model: root.target ? [root.target] : []
+        delegate: Scope {
+            id: margins
+            required property var modelData
+            Margin { side: "left"; screen: margins.modelData; edge: cfg.edge }
+            Margin { side: "right"; screen: margins.modelData; edge: cfg.edge }
+            Margin { side: "top"; screen: margins.modelData; edge: cfg.edge }
+            Margin { side: "bottom"; screen: margins.modelData; edge: cfg.edge }
         }
     }
 }

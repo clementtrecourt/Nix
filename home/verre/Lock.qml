@@ -153,40 +153,51 @@ Scope {
                     Rectangle {
                         id: pill
                         anchors.horizontalCenter: parent.horizontalCenter
-                        width: Math.max(220, dots.width + 60)
+                        // Follows the dots' own animated widths, so it glides in both directions.
+                        width: Math.max(220, dots.width + 52)
                         height: 56
                         radius: 28
                         color: Verre.raised
                         border.width: 1.5
                         border.color: l.phase === "wrong" ? "#ff8a80" : Qt.alpha(Verre.accent, l.typed ? .7 : .3)
-                        Behavior on width { NumberAnimation { duration: Verre.ms(260); easing.type: Easing.BezierSpline; easing.bezierCurve: Verre.spatial } }
-                        Behavior on border.color { ColorAnimation { duration: Verre.ms(200) } }
+                        Behavior on border.color { ColorAnimation { duration: Verre.ms(320) } }
                         SequentialAnimation on anchors.horizontalCenterOffset {
                             running: l.phase === "wrong"
                             loops: 1
-                            NumberAnimation { to: -14; duration: 50 }
-                            NumberAnimation { to: 12; duration: 70 }
-                            NumberAnimation { to: -8; duration: 70 }
-                            NumberAnimation { to: 0; duration: 90; easing.type: Easing.OutBack }
+                            NumberAnimation { to: -9; duration: 90; easing.type: Easing.OutSine }
+                            NumberAnimation { to: 7; duration: 140; easing.type: Easing.InOutSine }
+                            NumberAnimation { to: -4; duration: 140; easing.type: Easing.InOutSine }
+                            NumberAnimation { to: 0; duration: 160; easing.type: Easing.InOutSine }
                         }
+                        // Fixed slots: a key press grows one slot and fades its dot in, a deletion
+                        // folds it back, instead of dots popping in and vanishing at once.
                         Row {
                             id: dots
                             anchors.centerIn: parent
-                            spacing: 8
                             Repeater {
-                                model: Math.min(l.typed.length, 28)
-                                delegate: Rectangle {
-                                    width: 10; height: 10; radius: 5
-                                    color: Verre.accent
-                                    scale: 0
-                                    Component.onCompleted: scale = 1
-                                    Behavior on scale { NumberAnimation { duration: Verre.ms(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Verre.spatial } }
+                                model: 28
+                                delegate: Item {
+                                    required property int index
+                                    readonly property bool on: index < l.typed.length
+                                    width: on ? 18 : 0
+                                    height: 10
+                                    Behavior on width { NumberAnimation { duration: Verre.ms(340); easing.type: Easing.BezierSpline; easing.bezierCurve: Verre.decel } }
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: 10; height: 10; radius: 5
+                                        color: Verre.accent
+                                        opacity: parent.on ? 1 : 0
+                                        scale: parent.on ? 1 : .5
+                                        Behavior on opacity { NumberAnimation { duration: Verre.ms(220) } }
+                                        Behavior on scale { NumberAnimation { duration: Verre.ms(340); easing.type: Easing.BezierSpline; easing.bezierCurve: Verre.decel } }
+                                    }
                                 }
                             }
                         }
                         Text {
                             anchors.centerIn: parent
-                            visible: !l.typed
+                            opacity: l.typed ? 0 : 1
+                            Behavior on opacity { NumberAnimation { duration: Verre.ms(220) } }
                             text: l.phase === "wrong" ? "Mot de passe incorrect" : l.phase === "checking" ? "Vérification…" : "Mot de passe"
                             color: l.phase === "wrong" ? "#ff8a80" : Verre.mute
                             font.family: Verre.face
