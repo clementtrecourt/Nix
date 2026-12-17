@@ -17,7 +17,7 @@ Variables : DIFFMED_SSH_CONFIG (défaut ~/.ssh/config), DIFFMED_PORT (47200),
 DIFFMED_USER (apply-nft : calcule la table en tant que cet utilisateur),
 DIFFMED_CGROUP (cgroup du service proxy, jamais redirigé), DIFFMED_CTRL_DIR.
 """
-import glob, ipaddress, json, os, re, shutil, socket, struct, subprocess, sys, threading, time
+import glob, ipaddress, json, os, re, shlex, shutil, socket, struct, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 
 CONFIG = os.environ.get("DIFFMED_SSH_CONFIG") or os.path.expanduser("~/.ssh/config")
@@ -189,16 +189,45 @@ def apply_nft():
         log(f"  ignorée {ip}: {' '.join(names)}")
 
 
+MAP_CACHE = os.path.expanduser("~/.cache/diffmed/map.json")
+
+
+def config_key():
+    files = [CONFIG] + sorted(glob.glob(os.path.expanduser("~/.ssh/config*")))
+    return [[f, os.stat(f).st_mtime] for f in files if os.path.exists(f)]
+
+
+def cached_map():
+    """Table IP -> host sans les ~870 "ssh -G" (≈1,5 s) tant que la config n'a pas changé."""
+    key = config_key()
+    try:
+        with open(MAP_CACHE) as f:
+            d = json.load(f)
+        if d["key"] == key:
+            return d["map"]
+    except (OSError, ValueError, KeyError):
+        pass
+    m, _ = build_map(check_local=False)
+    try:
+        os.makedirs(os.path.dirname(MAP_CACHE), exist_ok=True)
+        tmp = f"{MAP_CACHE}.{os.getpid()}"
+        with open(tmp, "w") as f:
+            json.dump({"key": key, "map": m}, f)
+        os.replace(tmp, MAP_CACHE)
+    except OSError:
+        pass
+    return m
+
+
 class MapCache:
     def __init__(self):
         self.key, self.map, self.lock = None, {}, threading.Lock()
 
     def get(self):
         with self.lock:
-            files = [CONFIG] + sorted(glob.glob(os.path.expanduser("~/.ssh/config*")))
-            key = tuple(os.stat(f).st_mtime for f in files if os.path.exists(f))
+            key = config_key()
             if key != self.key:
-                self.map, _ = build_map(check_local=False)
+                self.map = cached_map()  # tient aussi le cache de "vnc" à jour
                 self.key = key
                 log(f"config relue: {len(self.map)} IP")
             return self.map
@@ -354,6 +383,17 @@ def serve():
         threading.Thread(target=handle, args=(cs, cache), daemon=True).start()
 
 
+VNC_WORKSPACE = os.environ.get("DIFFMED_VNC_WORKSPACE")
+VNC_PASSWD = os.environ.get("DIFFMED_VNC_PASSWD") or os.path.expanduser("~/.config/diffmed/vnc-passwd")
+
+
+def fail(msg):
+    # Lancé par Hyprland, stderr n'est vu par personne : notification en plus.
+    if os.environ.get("DIFFMED_VNC_INNER") and shutil.which("notify-send"):
+        subprocess.run(["notify-send", "-a", "vnc", "VNC", msg])
+    sys.exit(msg)
+
+
 def find_host(q):
     names = [n for e in parse() for n in e["names"] if not any(c in n for c in "*?!")]
     if q in names:
@@ -362,44 +402,115 @@ def find_host(q):
     if len(hits) == 1:
         return hits[0]
     if not hits:
-        sys.exit(f"Aucun host ne correspond à « {q} » dans {CONFIG}")
-    sys.exit(f"« {q} » est ambigu ({len(hits)}) :\n  " + "\n  ".join(hits[:40]))
+        fail(f"Aucun host ne correspond à « {q} » dans {CONFIG}")
+    fail(f"« {q} » est ambigu ({len(hits)}) :\n  " + "\n  ".join(hits[:40]))
 
 
 def viewer_cmd(addr_host, port):
     custom = os.environ.get("DIFFMED_VNC_VIEWER")
     if custom:
         return custom.split() + [f"{addr_host}::{port}"]
-    for exe, args in (("vncviewer", [f"{addr_host}::{port}"]),
-                      ("remmina", ["-c", f"vnc://{addr_host}:{port}"])):
-        if shutil.which(exe):
-            return [exe] + args
-    sys.exit("Aucun client VNC (vncviewer ou remmina) ; adresse : " + f"{addr_host}:{port}")
+    if shutil.which("vncviewer"):
+        # Mot de passe commun aux équipements : fichier vncpasswd (obfusqué), hors dépôt.
+        pw = ["-passwd", VNC_PASSWD] if os.path.isfile(VNC_PASSWD) else []
+        return ["vncviewer"] + pw + [f"{addr_host}::{port}"]
+    if shutil.which("remmina"):
+        return ["remmina", "-c", f"vnc://{addr_host}:{port}"]
+    fail("Aucun client VNC (vncviewer ou remmina) ; adresse : " + f"{addr_host}:{port}")
+
+
+def follow_window(sock, ws):
+    """Processus détaché : attend l'ouverture de la fenêtre VNC (événement Hyprland
+    openwindow) puis affiche son bureau. Avant, on reste où on est (pas de bureau vide)."""
+    if os.fork():
+        sock.close()
+        return
+    os.setsid()
+    if os.fork():
+        os._exit(0)
+    monitor = os.environ.get("DIFFMED_VNC_MONITOR")
+    try:
+        sock.settimeout(60)
+        buf = b""
+        while True:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            buf += chunk
+            *lines, buf = buf.split(b"\n")
+            for line in lines:
+                ev, _, data = line.decode(errors="replace").partition(">>")
+                parts = data.split(",", 3)
+                if ev == "openwindow" and len(parts) >= 3 and parts[1] == ws and parts[2] == "Vncviewer":
+                    w = ws if ws.isdigit() else json.dumps(ws)
+                    # En "silent", Hyprland crée le bureau sur l'écran actif, pas sur
+                    # celui de sa règle : on l'y ramène avant de l'afficher.
+                    cmds = [f'hl.dsp.workspace.move({{ workspace = {w}, monitor = "{monitor}" }})',
+                            f'hl.dsp.focus({{ monitor = "{monitor}" }})'] if monitor else []
+                    for c in cmds + [f"hl.dsp.focus({{ workspace = {w} }})"]:
+                        subprocess.run(["hyprctl", "dispatch", c], capture_output=True)
+                    os._exit(0)
+    except OSError:
+        pass
+    os._exit(0)
+
+
+def launch_in_hyprland(cmd):
+    """Lance cmd via Hyprland sur le bureau DIFFMED_VNC_WORKSPACE (règle "silent", qui
+    suit les processus enfants) et rend la main au terminal. False hors Hyprland."""
+    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+    if os.environ.get("DIFFMED_VNC_INNER") or not VNC_WORKSPACE or not sig or not shutil.which("hyprctl"):
+        return False
+    # Abonnement aux événements avant le lancement, pour ne pas rater l'ouverture.
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        sock.connect(os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"),
+                                  "hypr", sig, ".socket2.sock"))
+    except OSError:
+        sock.close()
+        sock = None
+    expr = f'hl.dsp.exec_cmd([==[{cmd}]==], {{ workspace = "{VNC_WORKSPACE} silent" }})'
+    r = subprocess.run(["hyprctl", "dispatch", expr], capture_output=True, text=True)
+    if r.returncode != 0 or r.stdout.strip().lower() != "ok":
+        if sock:
+            sock.close()
+        return False
+    if sock:
+        follow_window(sock, VNC_WORKSPACE)
+    return True
 
 
 def vnc(args):
     """vnc <host|morceau de nom|IP> [port] : ouvre le VNC d'une borne/player/DFA."""
     if not args:
-        sys.exit("usage : vnc <host|morceau de nom|IP> [port=5900]")
+        fail("usage : vnc <host|morceau de nom|IP> [port=5900]")
     port = int(args[1]) if len(args) > 1 else 5900
-    # Mot de passe VNC commun aux équipements, hors dépôt (lu par vncviewer via VNC_PASSWORD).
-    pwfile = os.environ.get("DIFFMED_VNC_PASSWORD_FILE") or os.path.expanduser("~/.config/diffmed/vnc-password")
-    if "VNC_PASSWORD" not in os.environ and os.path.isfile(pwfile):
-        os.environ["VNC_PASSWORD"] = open(pwfile).read().strip()
     q = args[0].split("@")[-1]
-    m, _ = build_map()
+    m = cached_map()
     if re.fullmatch(r"\d+\.\d+\.\d+\.\d+", q):
         ip, host = q, m.get(q)
     else:
         host = find_host(q)
         ip = next((i for i, h in m.items() if h == host), None)
+    if not (ip and ip in m) and not host:
+        fail(f"{q} n'est pas une IP cliente connue")
+    if ip and ip in m:
+        # IP redirigée : le viewer suffit, lancé directement (pas de 2e résolution).
+        c = viewer_cmd(ip, port)
+        c[0] = shutil.which(c[0]) or c[0]
+        launched = launch_in_hyprland("env VNC_TRUST_SERVER_KEY=1 " + shlex.join(c))
+    else:
+        me = os.environ.get("DIFFMED_VNC_SELF")
+        launched = bool(me) and launch_in_hyprland(
+            f"env DIFFMED_VNC_INNER=1 {shlex.quote(me)} {shlex.quote(host)} {port}")
+    if launched:
+        print(f"VNC {host or ip}:{port} : bureau {VNC_WORKSPACE} dès que la fenêtre s'ouvre", file=sys.stderr)
+        return
     if ip and ip in m:
         # IP redirigée par nftables : le proxy ouvre le tunnel (repli via la DFA compris).
         print(f"VNC {host} ({ip}:{port}) via les tunnels automatiques", file=sys.stderr)
         c = viewer_cmd(ip, port)
         os.execvp(c[0], c)
-    if not host:
-        sys.exit(f"{q} n'est pas une IP cliente connue")
     # Pas de "# IP:" pour ce host : tunnel dédié le temps de la session VNC.
     with socket.socket() as t:
         t.bind(("127.0.0.1", 0))
@@ -411,13 +522,13 @@ def vnc(args):
         deadline = time.time() + 20
         while True:
             if tun.poll() is not None:
-                sys.exit(f"ssh vers {host} a échoué")
+                fail(f"ssh vers {host} a échoué")
             try:
                 socket.create_connection(("127.0.0.1", lport), timeout=0.2).close()
                 break
             except OSError:
                 if time.time() > deadline:
-                    sys.exit(f"ssh vers {host} : pas de réponse en 20 s")
+                    fail(f"ssh vers {host} : pas de réponse en 20 s")
                 time.sleep(0.1)
         subprocess.run(viewer_cmd("127.0.0.1", lport))
     finally:

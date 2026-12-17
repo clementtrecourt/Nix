@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "Diffmed auto-login",
+  "version": "1.0",
+  "description": "Logs into Diffmed URLs with credentials from Confluence; Alt+Shift+D or 'd' + Tab opens a client's DFA.",
+  "permissions": [
+    "storage",
+    "webRequest",
+    "webRequestAuthProvider"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://axepartner.atlassian.net/wiki/*"
+      ],
+      "js": [
+        "confluence.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "exclude_matches": [
+        "https://*.atlassian.net/*",
+        "https://*.atlassian.com/*"
+      ],
+      "js": [
+        "login.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "omnibox": {
+    "keyword": "d"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Client Diffmed (Alt+Shift+D)"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+D"
+      },
+      "description": "Ouvrir un client Diffmed"
+    }
+  }
+}

@@ -1,8 +1,14 @@
 {
+  config,
+  lib,
   pkgs,
   inputs,
   ...
 }: let
+  # Sur work : connexion automatique aux pages Diffmed avec les identifiants de la page Confluence ouverte.
+  extensions =
+    [./helium-instant]
+    ++ lib.optional (config.networking.hostName == "work") ./helium-diffmed-login;
   # Helium ignore ~/.config/chrome-flags.conf (mécanisme du lanceur Arch) : les flags doivent vivre ici.
   # Pas de --password-store : changer de trousseau rend illisibles les cookies et mots de passe déjà chiffrés.
   helium =
@@ -17,7 +23,7 @@
         "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiIgnoreDriverChecks,TouchpadOverscrollHistoryNavigation"
         # Pré-rend les liens survolés (Speculation Rules) : un clic s'ouvre en ~20 ms au lieu de ~150 ms.
         "--disable-features=DisableLoadExtensionCommandLineSwitch"
-        "--load-extension=${./helium-instant}"
+        "--load-extension=${lib.concatMapStringsSep "," (e: "${e}") extensions}"
       ];
     }).overrideAttrs (old: {
       # Le wrapper binaire ne développe pas ce ''${...} : Helium le reçoit tel quel, comme une URL de plus.

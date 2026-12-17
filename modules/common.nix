@@ -172,7 +172,6 @@
     python3
     claude-code
     brave
-    codex
     attic-client
     (callPackage ./t3code-nightly {}) # T3 Code, canal Nightly
     (callPackage ./zeron {}) # Zeron, pilotage des agents de code

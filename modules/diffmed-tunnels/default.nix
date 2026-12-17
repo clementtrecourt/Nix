@@ -32,8 +32,11 @@ in {
       mkdir -p $out/bin $out/share/fish/vendor_completions.d
       cat > $out/bin/vnc <<EOF
       #!${pkgs.bash}/bin/bash
-      export PATH=${vncviewer}/bin:${pkgs.iproute2}/bin:${pkgs.iputils}/bin:\$PATH
+      export PATH=${vncviewer}/bin:${pkgs.libnotify}/bin:${pkgs.iproute2}/bin:${pkgs.iputils}/bin:\$PATH
       export VNC_TRUST_SERVER_KEY=1
+      export DIFFMED_VNC_SELF=$out/bin/vnc
+      export DIFFMED_VNC_WORKSPACE=4
+      export DIFFMED_VNC_MONITOR=HDMI-A-3
       exec ${script} vnc "\$@"
       EOF
       chmod +x $out/bin/vnc

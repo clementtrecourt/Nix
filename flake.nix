@@ -56,6 +56,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Fonds d'écran du PC work seulement (modules/skwd-wall.nix).
+    skwd-wall = {
+      url = "github:liixini/skwd-wall/nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     helium-flake = {
       url = "github:oxcl/nix-flake-helium-browser";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -131,6 +137,7 @@
       # Machine Work avec MicroVM
       work = mkHost ./hosts/work/configuration.nix ./home/work.nix [
         microvm.nixosModules.host
+        ./modules/skwd-wall.nix
       ];
     };
   };
