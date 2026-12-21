@@ -56,6 +56,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Ardia : navigateur Chromium à barre latérale (façon Arc). Le flake
+    # emballe le tarball officiel, rien n'est compilé. MAJ : nix flake update ardia.
+    ardia = {
+      url = "github:ardia-browser/ardia";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Fonds d'écran du PC work seulement (modules/skwd-wall.nix).
     skwd-wall = {
       url = "github:liixini/skwd-wall/nix";

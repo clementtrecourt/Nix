@@ -1,5 +1,25 @@
 {
   "nodes": {
+    "ardia": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797843955,
+        "narHash": "sha256-UKLrTwp8k2QWnZRAaq0mr7l9z46S0iPW6liL2jdRpw8=",
+        "owner": "ardia-browser",
+        "repo": "ardia",
+        "rev": "9e8193da2b860829098e2b09b3b5afba04e24a82",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ardia-browser",
+        "repo": "ardia",
+        "type": "github"
+      }
+    },
     "chaotic": {
       "inputs": {
         "flake-schemas": "flake-schemas",
@@ -455,6 +475,7 @@
     },
     "root": {
       "inputs": {
+        "ardia": "ardia",
         "chaotic": "chaotic",
         "dms": "dms",
         "dms-greeter": "dms-greeter",

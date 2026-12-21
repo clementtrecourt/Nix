@@ -7,6 +7,7 @@
 }: {
   imports = [
     ./zen-browser.nix
+    ./ardia.nix
     ./helium.nix # Helium : flags Wayland/GPU, VA-API, préchargement
     ./display.nix
     ./fonts.nix
