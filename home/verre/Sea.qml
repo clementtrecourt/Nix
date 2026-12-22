@@ -97,11 +97,10 @@ Singleton {
 
     // Every new window pours out of the frame. The compositor hides it the moment it opens, with a
     // tag and a rule, so it has the keyboard at once and its place in the layout; it also shows it
-    // again by itself after a second, whatever happens here. The rule keeps it from bending too:
-    // Hyprland takes the picture of a bending window in the wrong place, and half of it is missing.
+    // again by itself after a second, whatever happens here.
     signal pourNow(string address, int monitor, rect place)
     readonly property string pouring: 'if verre_open then verre_open:remove() end '
-        + 'verre_rule = hl.window_rule({ name = "verre-emerging", match = { tag = "verre-emerging" }, opacity = "0 override 0 override 0 override", no_anim = true, no_shadow = true, no_wobble = true, border_size = 0 }) '
+        + 'verre_rule = verre_rule or hl.window_rule({ name = "verre-emerging", match = { tag = "verre-emerging" }, opacity = "0 override 0 override 0 override", no_anim = true, no_shadow = true, border_size = 0 }) '
         + 'verre_open = ' + (cfg.pour ? 'hl.on("window.open", function(w) '
         + 'local s, m = w.size, w.monitor '
         // Menus and toasts are too small; games and players keep their direct path to the screen.

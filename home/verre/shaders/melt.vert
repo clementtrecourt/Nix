@@ -4,7 +4,6 @@ layout(location = 0) in vec4 qt_Vertex;
 layout(location = 1) in vec2 qt_MultiTexCoord0;
 layout(location = 0) out vec2 uv;
 layout(location = 1) out float gone;
-layout(location = 2) out vec2 spot;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     vec4 surface;
@@ -15,8 +14,6 @@ layout(std140, binding = 0) uniform buf {
     float t;         // 0 window .. 1 drop
     float side;      // 0 top, 1 bottom, 2 left, 3 right
     float squash;    // spread sideways on landing
-    float glass;     // how much of the wallpaper shows where the window is dark
-    vec2 full;       // of the screen
 };
 void main() {
     uv = qt_MultiTexCoord0;
@@ -38,6 +35,5 @@ void main() {
     vec2 mid = rect.xy + rect.zw * 0.5;
     p = mid + (p - mid) * (1.0 + squash * vec2(0.010, -0.014));
     gone = clamp(pinch * 0.55 + run * 0.7, 0.0, 1.0);
-    spot = p / full;
     gl_Position = qt_Matrix * vec4(p, 0.0, 1.0);
 }
