@@ -33,13 +33,19 @@ ShellRoot {
             color: "transparent"
             implicitWidth: 1180; implicitHeight: 760
             minimumSize: Qt.size(420, 320)
-            onVisibleChanged: if (!visible) Qt.callLater(() => root.windows = root.windows.filter(w => w.key !== win.modelData.key))
+            // Comes with everything in it: an empty window would be seen for a moment.
+            visible: false
+            property bool came: false
+            function come() { if (!came) { came = true; visible = true } }
+            Timer { running: true; interval: 250; onTriggered: win.come() }
+            onVisibleChanged: if (!visible && came) Qt.callLater(() => root.windows = root.windows.filter(w => w.key !== win.modelData.key))
             Files {
                 id: files
                 key: win.modelData.key
                 start: win.modelData.path; startOn: win.modelData.select
                 onAnother: path => root.open(path)
                 onLeave: win.visible = false
+                onReady: win.come()
             }
         }
     }

@@ -11,6 +11,7 @@ Item {
     property string startOn: ""
     signal another(string path)
     signal leave()
+    signal ready()
     anchors.fill: parent
     readonly property var folders: [one, two]
     property int front: 0
@@ -32,7 +33,7 @@ Item {
         const mine = ++asked
         Hands.ask({ do: "list", path: path, hidden: hidden }, r => {
             if (mine !== asked) return
-            if (r.problem) { say(r.problem, r.problem === "Not allowed" ? "lock" : "error"); return }
+            if (r.problem) { say(r.problem, r.problem === "Not allowed" ? "lock" : "error"); ready(); return }
             arrive(r, how)
         })
     }
@@ -56,7 +57,7 @@ Item {
             if (!how.on) Hands.ask({ do: "visit", path: r.path })
         }
         if (old.path !== next.path && old.path) Hands.ask({ do: "leave", path: old.path })
-        if (first) { old.path = ""; return }
+        if (first) { old.path = ""; ready(); return }
         w.up = up
         pouring.from = up ? 1 : 0; pouring.to = up ? 0 : 1; open = pouring.from; flowing = true
         // The tile to draw back into exists once the parent is laid out.
