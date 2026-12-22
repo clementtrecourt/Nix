@@ -101,7 +101,7 @@ MouseArea {
             Text {
                 width: parent.width
                 visible: text !== ""
-                text: card.n.body
+                text: Verre.wordsOnly(card.n.body)
                 textFormat: Text.StyledText
                 wrapMode: Text.Wrap
                 maximumLineCount: card.popup ? 3 : 6

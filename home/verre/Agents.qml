@@ -42,7 +42,7 @@ Item {
                     spacing: 4
                     Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: row.modelData.title; color: Verre.ink; font.family: Verre.face; font.pixelSize: 15 }
                     Text { text: a.words[row.modelData.state] + " · " + a.ago(row.modelData.since); color: row.modelData.state === "waiting" ? Verre.accent : Verre.mute; font.family: Verre.face; font.pixelSize: 12 }
-                    Text { visible: row.open && text !== ""; width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 9; elide: Text.ElideRight; textFormat: Text.MarkdownText; text: row.modelData.text; color: Qt.alpha(Verre.ink, .8); font.family: Verre.face; font.pixelSize: 13 }
+                    Text { visible: row.open && text !== ""; width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 9; elide: Text.ElideRight; textFormat: Text.MarkdownText; text: Verre.wordsOnly(row.modelData.text); color: Qt.alpha(Verre.ink, .8); font.family: Verre.face; font.pixelSize: 13 }
                 }
             }
         }

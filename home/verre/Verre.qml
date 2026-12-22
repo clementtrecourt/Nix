@@ -261,6 +261,9 @@ Singleton {
     readonly property var accel: [0.3, 0, 0.8, 0.15, 1, 1]
     // Settles without overshoot: for motion repeated under the user's fingers (typing).
     readonly property var decel: [0.05, 0.7, 0.1, 1, 1, 1]
+    // Text written elsewhere, without its pictures: Qt crashes on one it cannot open, and fetches
+    // the others from wherever they point to.
+    function wordsOnly(text) { return String(text ?? "").replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/!\[/g, "[").replace(/<\s*img/gi, "<x") }
     function ms(n) { return Math.round(n / Math.max(.25, adapter.speed)) }
 
     // Apps get their own scope: restarting the shell must not kill what it launched.
