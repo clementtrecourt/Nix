@@ -27,6 +27,8 @@ Scope {
         Hyprland.dispatch('hl.dsp.dpms({ action = "on" })')
     }
     property bool dark: false
+    // The previous shell may have gone while the screens were off: only it knew to wake them.
+    Component.onCompleted: { dark = true; wake() }
     Timer { id: padTimer; interval: 600000 }
     Process {
         id: pads
