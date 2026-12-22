@@ -8,7 +8,8 @@ started ID MS    how long it took to appear
 mark ID KEY      pin or hide it, or undo that
 
 Reads the stores' own files. The network is asked for missing pictures only: at the address the
-store gives, or, for a game that has none, on Steam under its exact title."""
+store gives, on nlib.cc under its number for a Switch game, or, for a game that has none, on Steam
+under its exact title."""
 import ctypes
 import hashlib
 import json
@@ -16,6 +17,7 @@ import os
 import re
 import sqlite3
 import statistics
+import struct
 import subprocess as sp
 import sys
 import time
@@ -169,8 +171,43 @@ def lutris():
 CONSOLES = {".gba": ("GBA", "mgba-qt"), ".gbc": ("Game Boy", "mgba-qt"), ".gb": ("Game Boy", "mgba-qt"), ".nsp": ("Switch", "eden"), ".xci": ("Switch", "eden")}
 
 
+NX = "https://api.nlib.cc/nx/"
+SWITCH = cache / "switch.json"
+
+
+def switch_number(rom):
+    """The sixteen digits of a Switch file: in its name, else in the list of what it holds."""
+    if named := re.search(r"\[([0-9a-f]{16})\]", rom.name, re.I):
+        return named[1].upper()
+    try:
+        with rom.open("rb") as f:
+            magic, count, length, _ = struct.unpack("<4sIII", f.read(16))
+            if magic != b"PFS0" or count > 4096 or length > 1 << 20:
+                return ""
+            f.seek(24 * count, 1)
+            ticket = re.search(rb"(?:^|\0)([0-9a-f]{16})[0-9a-f]{16}\.tik\0", f.read(length))
+            return ticket[1].decode().upper() if ticket else ""
+    except (OSError, struct.error):
+        return ""
+
+
+def eden():
+    """What the emulator remembers of each game: seconds played, last start."""
+    known = {}
+    try:
+        raw = (home / ".local/share/eden/play_time/playtime.bin").read_bytes()
+        for number, seconds in struct.iter_unpack("<QQ", raw[:len(raw) // 16 * 16]):
+            known[f"{number:016X}"] = (seconds, 0)
+    except OSError:
+        pass
+    for number, about in (load(home / ".cache/eden/launched.json", {}) or {}).items():
+        known[number.upper()] = (known.get(number.upper(), (0, 0))[0], int(about.get("timestamp", 0) or 0))
+    return known
+
+
 def cartridges():
     """Rom files in ~/Games and ~/ROMs; a picture of the same name beside one is its cover."""
+    played, cards = eden(), load(SWITCH, {}) or {}
     path = os.environ.get("PATH", "").split(":")
     for top in (home / "Games", home / "ROMs"):
         if not top.is_dir():
@@ -183,10 +220,17 @@ def cartridges():
                 console, player = CONSOLES.get(rom.suffix.lower(), (None, None))
                 if not console or not any(os.access(os.path.join(d, player), os.X_OK) for d in path):
                     continue
-                name = re.sub(r"\s*[\[(][^\])]*[\])]", "", rom.stem).replace("_", " ").strip() or rom.stem
+                name = re.sub(r"\s*[\[(][^\])]*[\])]", "", rom.stem).replace("_", " ")
+                name = re.sub(r"\s+v\d[\d.]*$", "", name.strip()) or rom.stem
                 cover = next((str(p) for ext in ("png", "jpg", "webp") if (p := rom.with_suffix("." + ext)).is_file()), "")
-                yield {"id": "rom:" + hashlib.sha1(str(rom).encode()).hexdigest()[:12], "source": console, "name": name, "minutes": 0, "last": 0,
-                       "run": [player, "-f", str(rom)] if player == "mgba-qt" else [player, "-f", "-g", str(rom)], "class": "", "art": {"cover": cover, "hero": "", "logo": ""}}
+                number = switch_number(rom) if console == "Switch" else ""
+                if number and int(number, 16) & 0xfff:
+                    continue        # an update or an extra: the emulator adds it to its game
+                card, (seconds, last) = cards.get(number, {}), played.get(number, (0, 0))
+                if number:
+                    cover = cover or NX + number + "/icon"
+                yield {"id": "rom:" + (number or hashlib.sha1(str(rom).encode()).hexdigest()[:12]), "source": console, "name": card.get("name") or name, "minutes": seconds // 60, "last": last,
+                       "run": [player, "-f", str(rom)] if player == "mgba-qt" else [player, "-f", "-g", str(rom)], "class": "", "number": number, "art": {"cover": cover, "hero": f"{NX}{number}/screen/{card['scene']}" if card.get("scene") else "", "logo": ""}}
 
 
 def desktop():
@@ -241,17 +285,86 @@ def borrow(games):
     return games
 
 
+def fetch(address, most=24 << 20):
+    # Some picture hosts turn Python's own name away.
+    with urllib.request.urlopen(urllib.request.Request(address, headers={"User-Agent": "Mozilla/5.0"}), timeout=12) as answer:
+        return answer.read(most)
+
+
+def meet(g):
+    """The proper name of a Switch game, and which of its official screenshots makes a scene:
+    the calmest, as writing, counters and collages are all hard edges."""
+    number = g["number"]
+    about = json.loads(fetch(NX + number, 1 << 20))
+    shots = []
+    for n in range(1, min(8, int((about.get("screens") or {}).get("count", 0))) + 1):
+        shot = cache / f"{number}-{n}.raw"
+        try:
+            shot.write_bytes(fetch(f"{NX}{number}/screen/{n}"))
+            w, h, light = grey(shot, 192, 108)
+            shots.append((sum(abs(light[i] - light[i + 1]) + abs(light[i] - light[i + w]) > .35 for i in range(w * (h - 1) - 1)), n))
+        except (OSError, TypeError, sp.SubprocessError):
+            continue
+        finally:
+            shot.unlink(missing_ok=True)
+    return number, {"name": re.sub(r"\s*[™®©]", "", about.get("name") or "").strip(), "scene": min(shots)[1] if shots else 0}
+
+
+def introduce(games):
+    cards = load(SWITCH, {}) or {}
+
+    def one(g):
+        try:
+            return meet(g)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return None     # no network, or not a game it knows: asked again next time
+    with ThreadPoolExecutor(3) as pool:
+        new = dict(filter(None, pool.map(one, [g for g in games if g.get("number") and g["number"] not in cards])))
+    if new:
+        SWITCH.write_text(json.dumps(cards | new))
+
+
 def learn(games):
     names = load(NAMES, {}) or {}
     for g in games:
         key = plain(g["name"])
-        if g["id"].startswith("steam:") or not key or key in names or (g["art"].get("hero") and g["art"].get("logo")):
+        if g.get("number") or g["id"].startswith("steam:") or not key or key in names or (g["art"].get("hero") and g["art"].get("logo")):
             continue
         try:
             names[key] = lookup(g["name"])
         except (OSError, ValueError, KeyError, TypeError):
             continue        # no network: asked again next time
         NAMES.write_text(json.dumps(names))
+
+
+def vips(*words):
+    return sp.run(["vips", *map(str, words)], capture_output=True, timeout=30, check=True)
+
+
+def square(picture):
+    w, h = (int(sp.run(["vipsheader", "-f", side, picture], capture_output=True, timeout=10).stdout or 0) for side in ("width", "height"))
+    return w and abs(w - h) < .06 * w
+
+
+def grow(picture, out):
+    """A square cover made tall without cutting its title: its own reflection above and below,
+    going out of focus."""
+    at = lambda name: out.with_name(f"{out.stem}-{name}.v")
+    steps = [at("whole"), at("tall"), at("soft"), at("mask")]
+    whole, tall, soft, mask = steps
+    veil = out.with_name(f"{out.stem}-veil.pgm")
+    try:
+        vips("thumbnail", picture, whole, 480, "--height", 480, "--size", "force")
+        vips("embed", whole, tall, 0, 120, 480, 720, "--extend", "mirror")
+        vips("gaussblur", tall, soft, 22)
+        # Sharp inside, soft outside, over 28 rows.
+        row = lambda y: round(255 * max(0, min(1, (min(y - 118, 602 - y)) / 28)))
+        veil.write_bytes(b"P5 480 720 255\n" + b"".join(bytes([row(y)]) * 480 for y in range(720)))
+        vips("copy", veil, mask)
+        vips("ifthenelse", mask, tall, soft, out, "--blend")
+    finally:
+        for f in (*steps, veil):
+            f.unlink(missing_ok=True)
 
 
 SIZES = {"cover": "480x720", "hero": "1920x1080", "logo": "900x360>"}
@@ -268,10 +381,11 @@ def size(source, out, kind):
     raw, part = out.with_suffix(".raw"), out.with_name("part-" + out.name)
     try:
         if source.startswith("http"):
-            # Some picture hosts turn Python's own name away.
-            with urllib.request.urlopen(urllib.request.Request(source, headers={"User-Agent": "Mozilla/5.0"}), timeout=12) as answer:
-                raw.write_bytes(answer.read(24 << 20))
+            raw.write_bytes(fetch(source))
             source = str(raw)
+        if kind == "cover" and square(source):
+            grow(source, part)
+            source = str(part)
         crop = [] if kind == "logo" else ["--smartcrop", "attention" if kind == "hero" else "centre"]
         sp.run(["vipsthumbnail", source, "--size", SIZES[kind], *crop, "-o", str(part) + ("" if kind == "logo" else "[Q=88,strip]")], capture_output=True, timeout=30)
         if part.exists():
@@ -286,18 +400,24 @@ def size(source, out, kind):
 QUIET = cache / "quiet.json"
 
 
-def quiet(picture):
-    """Where a title disturbs a scene least: -1 left, 0 middle, 1 right."""
+def grey(picture, w, h):
+    """A picture as w x h values between 0 and 1. TypeError when it is not one."""
     small = picture.with_suffix(".ppm")
     try:
-        sp.run(["vipsthumbnail", picture, "--size", "96x54!", "-o", str(small)], capture_output=True, timeout=20)
-        head, body = re.match(rb"P6\s+(?:#.*\s+)*(\d+)\s+(\d+)\s+255\s", raw := small.read_bytes()), None
+        sp.run(["vipsthumbnail", picture, "--size", f"{w}x{h}!", "-o", str(small)], capture_output=True, timeout=20)
+        head = re.match(rb"P6\s+(?:#.*\s+)*(\d+)\s+(\d+)\s+255\s", raw := small.read_bytes())
         w, h, body = int(head[1]), int(head[2]), raw[head.end():]
-    except (OSError, TypeError, sp.SubprocessError):
-        return 0
     finally:
         small.unlink(missing_ok=True)
-    light = [(body[i] * 3 + body[i + 1] * 6 + body[i + 2]) / 2550 for i in range(0, w * h * 3, 3)]
+    return w, h, [(body[i] * 3 + body[i + 1] * 6 + body[i + 2]) / 2550 for i in range(0, w * h * 3, 3)]
+
+
+def quiet(picture):
+    """Where a title disturbs a scene least: -1 left, 0 middle, 1 right."""
+    try:
+        w, h, light = grey(picture, 96, 54)
+    except (OSError, TypeError, sp.SubprocessError):
+        return 0
 
     def trouble(middle):
         # Detail makes letters hard to read, and so does brightness; a face has both.
@@ -370,7 +490,7 @@ def shown(games):
     out, places = [], load(QUIET, {}) or {}
     for g in games:
         ready = {k: str(p) if (p := prepared(g, k)) and p.exists() else "" for k in SIZES}
-        out.append({k: v for k, v in g.items() if k not in ("art", "spare")} | ready | {"aim": places.get(Path(ready["hero"]).name, 0)})
+        out.append({k: v for k, v in g.items() if k not in ("art", "spare", "number")} | ready | {"aim": places.get(Path(ready["hero"]).name, 0)})
     return out
 
 
@@ -379,6 +499,7 @@ def main(what="list", *rest):
     if what == "list":
         print(json.dumps(shown(library())))
     elif what == "art":
+        introduce(library())
         learn(library())
         with ThreadPoolExecutor(4) as pool:
             for done in pool.map(prepare, library()):
