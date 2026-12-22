@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797843955,
-        "narHash": "sha256-UKLrTwp8k2QWnZRAaq0mr7l9z46S0iPW6liL2jdRpw8=",
+        "lastModified": 1797930387,
+        "narHash": "sha256-qDvgI5gl3Aoa9dBJezMPuDPdZ3QoIzwHANgXTyaWbK8=",
         "owner": "ardia-browser",
         "repo": "ardia",
-        "rev": "9e8193da2b860829098e2b09b3b5afba04e24a82",
+        "rev": "360a5ef5dc0c2dcc2a2779a7e1f847bfd68b653e",
         "type": "github"
       },
       "original": {
@@ -227,11 +227,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796910158,
-        "narHash": "sha256-2NkKnliVpp60sgF4/u5adZOU20A3Jfz0x4WuoxfxR7w=",
+        "lastModified": 1797604894,
+        "narHash": "sha256-gfy0WLkhKqyWZ35ar75zTik7xpjmbXxo1ZGZ1Xa2Rjk=",
         "owner": "oxcl",
         "repo": "nix-flake-helium-browser",
-        "rev": "8d7d83c3a3f3ba0b810a211f33664d6e49f4d412",
+        "rev": "9db24f88937943a467cf628b225264df0947555b",
         "type": "github"
       },
       "original": {

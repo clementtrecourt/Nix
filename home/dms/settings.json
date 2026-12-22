@@ -89,7 +89,7 @@
   "currentThemeCategory": "dynamic",
   "currentThemeName": "dynamic",
   "customThemeFile": "",
-  "displayFontFamily": "Noto Sans",
+  "displayFontFamily": "Inter",
   "dockConfigs": [
     {
       "id": "dock",
@@ -165,10 +165,10 @@
       ]
     }
   ],
-  "fontFamily": "Noto Sans",
+  "fontFamily": "Inter",
   "fontWeight": 500,
   "launcherStyle": "island",
-  "lockScreenFontFamily": "Noto Sans",
+  "lockScreenFontFamily": "Inter",
   "monoFontFamily": "SF Mono",
   "niriLayoutBorderSize": 2,
   "niriLayoutGapsOverride": 10,

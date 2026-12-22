@@ -1,6 +1,6 @@
 # Typographie système, quel que soit le toolkit :
 #
-#   sans-serif  -> Noto Sans    (aussi à la place de toute police sans empattement nommée :
+#   sans-serif  -> Inter    (aussi à la place de toute police sans empattement nommée :
 #                                Segoe UI, Arial, Calibri, SF Pro, Inter, Roboto...)
 #   serif       -> New York     (Small / Medium / Large / ExtraLarge selon la taille)
 #   monospace   -> SF Mono      (variante Nerd Font : icônes de prompt incluses)
@@ -83,7 +83,7 @@ in {
       defaultFonts = {
         # Apple Color Emoji juste après la police principale : sinon un 😀 dans du
         # texte prend le premier repli qui a le glyphe (emoji monochrome moche).
-        sansSerif = ["Noto Sans" "Apple Color Emoji" "Noto Sans CJK SC" "Symbols Nerd Font"];
+        sansSerif = ["Inter" "Apple Color Emoji" "Noto Sans CJK SC" "Symbols Nerd Font"];
         serif = ["New York Small" "Apple Color Emoji" "Noto Serif" "Noto Serif CJK SC"];
         monospace = ["SF Mono" "Apple Color Emoji" "Noto Sans Mono" "Noto Sans Mono CJK SC" "Symbols Nerd Font Mono"];
         emoji = ["Apple Color Emoji"];
@@ -94,7 +94,7 @@ in {
         <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
         <fontconfig>
           <!-- Toute police sans empattement demandée par les sites web, Electron, GTK, Qt... -->
-          ${replaceAll "Noto Sans" [
+          ${replaceAll "Inter" [
           "system-ui"
           "ui-sans-serif"
           "ui-rounded"
@@ -118,7 +118,7 @@ in {
           "Roboto"
           "Inter"
           "Open Sans"
-          "Noto Sans UI"
+          "Inter UI"
           "Ubuntu"
           "Cantarell"
           "Adwaita Sans"

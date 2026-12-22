@@ -25,7 +25,7 @@
 
     # Paramètres Zed déclaratifs (~/.config/zed/settings.json)
     userSettings = {
-      ui_font_family = "Noto Sans";
+      ui_font_family = "Inter";
       buffer_font_family = "SF Mono";
       buffer_line_height = "comfortable";
       theme = {
