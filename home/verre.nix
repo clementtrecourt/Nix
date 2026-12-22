@@ -36,6 +36,11 @@ in {
     vips # miniatures et copies à la taille de l'écran du sélecteur de fonds
     hyprpicker
     hyprsunset # filtre de lumière bleue
+    fd # fichiers dans le lanceur
+    mpvpaper # fonds animés : vidéos
+    linux-wallpaperengine # fonds animés : scènes Wallpaper Engine (licence Steam requise)
+    # `verre run make`, `verre progress 40`, `verre timer 25`, `verre mode focus`…
+    (writeShellScriptBin "verre" ''exec ${python3}/bin/python3 ${repo}/control/cli.py "$@"'')
   ];
 
   # Couleurs de kitty tirées du fond d'écran (include absent = ignoré par kitty).

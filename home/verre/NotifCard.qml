@@ -15,9 +15,27 @@ MouseArea {
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     readonly property bool critical: n.urgency === NotificationUrgency.Critical
     readonly property string picture: n.image || (n.appIcon.startsWith("/") || n.appIcon.startsWith("file:")
-        ? n.appIcon : Quickshell.iconPath(n.appIcon || n.desktopEntry || "dialog-information", "dialog-information"))
+        ? n.appIcon : Quickshell.iconPath(n.appIcon || n.desktopEntry || "", true))
 
+    // Swept towards the frame, it is gone; let go before, it comes back.
+    property real sweep: 0
+    property real grabbed: 0
+    property bool swept: false
+    transform: Translate { x: card.sweep }
+    opacity: 1 - Math.min(.85, card.sweep / 260)
+    NumberAnimation { id: home; target: card; property: "sweep"; to: 0; duration: Verre.ms(520); easing.type: Easing.OutElastic; easing.period: .6 }
+    NumberAnimation { id: gone; target: card; property: "sweep"; to: 460; duration: Verre.ms(200); easing.type: Easing.InCubic; onFinished: { Verre.sound("sink"); card.n.dismiss() } }
+    onPressed: event => { home.stop(); swept = false; grabbed = mapToItem(parent, event.x, 0).x - sweep }
+    onPositionChanged: event => {
+        if (!pressed) return
+        const by = mapToItem(parent, event.x, 0).x - grabbed
+        if (Math.abs(by) > 8) swept = true
+        if (swept) sweep = by > 0 ? by : by * .15
+    }
+    onReleased: if (swept) sweep > 110 ? gone.start() : home.restart()
+    onCanceled: home.restart()
     onClicked: event => {
+        if (swept) return
         if (event.button === Qt.RightButton) { n.dismiss(); return }
         const main = n.actions.find(a => a.identifier === "default")
         if (main) { main.invoke(); Verre.stage = "" }
@@ -45,13 +63,19 @@ MouseArea {
         spacing: 12
         ClippingRectangle {
             width: 40; height: 40; radius: 12
-            color: "transparent"
+            color: card.picture ? "transparent" : Qt.alpha(card.critical ? "#ff8a80" : Verre.accent, .14)
+            Text {
+                anchors.centerIn: parent
+                visible: card.picture === ""
+                text: card.critical ? "priority_high" : "notifications"
+                font.family: Verre.icons; font.pixelSize: 22; color: card.critical ? "#ff8a80" : Verre.accent
+            }
             Image {
                 anchors.fill: parent
                 source: card.picture
                 sourceSize: Qt.size(80, 80)
                 fillMode: Image.PreserveAspectCrop
-                asynchronous: true
+                asynchronous: true; cache: false
             }
         }
         Column {

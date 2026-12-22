@@ -7,7 +7,8 @@ import Quickshell.Io
 Scope {
     id: t
     readonly property color accent: Verre.accentTarget
-    onAccentChanged: settle.restart()
+    // Browsing the games recolours the shell only: rewriting every terminal at each step would not do.
+    onAccentChanged: if (Verre.stage !== "games" && !Verre.playing) settle.restart()
     Component.onCompleted: settle.restart()
     Timer { id: settle; interval: 250; onTriggered: t.write() }
 
@@ -59,6 +60,14 @@ Scope {
         // the file is on disk (the write is asynchronous).
         Quickshell.execDetached(["hyprctl", "eval", hyprLua])
         reload.restart()
+        later.restart()
     }
+    // What the login screen shows next time (nix/greeter.nix); nothing where it is not installed.
+    function greet() {
+        if (!Verre.cfg.wallpaper || Verre.previewThumb) return
+        Quickshell.execDetached(["python3", Verre.control, "greeter", Verre.cfg.wallpaper, JSON.stringify({ accent: String(accent), face: Verre.cfg.face, speed: Verre.cfg.speed })])
+    }
+    Timer { id: later; interval: 4000; onTriggered: t.greet() }
+    Connections { target: Verre.cfg; function onWallpaperChanged() { later.restart() } function onFaceChanged() { later.restart() } }
     Timer { id: reload; interval: 300; onTriggered: Quickshell.execDetached(["pkill", "-USR1", "-x", ".kitty-wrapped"]) }
 }

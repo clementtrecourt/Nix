@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import Quickshell.Widgets
 
 // Screenshot to the clipboard. Every screen freezes at once (GPU copy, no file), hovering a
 // window outlines it and a click takes it whole, a drag takes a region, a click on the bare
@@ -87,11 +88,12 @@ Scope {
             function take(r, keep) {
                 chosen = r
                 shot.phase = "taking"
-                const file = Quickshell.env("XDG_RUNTIME_DIR") + "/verre-shot-" + modelData.name + ".png"
+                const file = Quickshell.env("XDG_RUNTIME_DIR") + "/verre-shot-" + Date.now() + ".png"
                 sheet.grabToImage(result => {
                     result.saveToFile(file)
-                    Verre.act([keep ? "keepfile" : "copyfile", file])
-                    Verre.say(keep ? "Capture copiée et enregistrée" : "Capture copiée")
+                    Verre.act([keep ? "keepfile" : "copyfile", file, "kept"])
+                    Sea.glimpse(file, modelData.name, Qt.rect(r.x, r.y, r.w, r.h))
+                    Verre.say(keep ? "Screenshot copied and saved" : "Screenshot copied")
                     shot.close()
                 }, Qt.size(Math.round(r.w * dpr), Math.round(r.h * dpr)))
             }
@@ -171,6 +173,29 @@ Scope {
                     border.color: Verre.accent
                     radius: win.dragging || !win.hovered || shot.phase !== "pick" ? 2 : 20
                 }
+                // A loupe while choosing by hand: which pixel is the edge.
+                Item {
+                    id: loupe
+                    readonly property real zoom: 8
+                    readonly property int cells: 17
+                    visible: shot.phase === "pick" && win.dragging
+                    width: 136; height: 136
+                    x: area.mouseX + 28 + width > parent.width ? area.mouseX - width - 28 : area.mouseX + 28
+                    y: area.mouseY + 28 + height > parent.height ? area.mouseY - height - 28 : area.mouseY + 28
+                    z: 5
+                    ClippingRectangle {
+                        anchors.fill: parent; radius: width / 2; color: Verre.surface
+                        ShaderEffectSource {
+                            anchors.fill: parent; smooth: false
+                            sourceItem: loupe.visible ? frozen : null
+                            sourceRect: Qt.rect(Math.floor(area.mouseX) - 8, Math.floor(area.mouseY) - 8, loupe.cells, loupe.cells)
+                            textureSize: Qt.size(loupe.cells, loupe.cells)
+                        }
+                        Rectangle { anchors.centerIn: parent; width: loupe.zoom; height: loupe.zoom; color: "transparent"; border.color: Verre.ink }
+                    }
+                    Rectangle { anchors.fill: parent; radius: width / 2; color: "transparent"; border.width: 2; border.color: Verre.accent }
+                }
+
                 Rectangle {
                     // Size in real pixels, under the target (above it when it touches the bottom).
                     visible: shot.phase === "pick"

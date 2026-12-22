@@ -73,6 +73,7 @@
   };
   services.tailscale = {
     enable = true;
+    extraSetFlags = ["--operator=clem"]; # envoi et réception de fichiers par Verre, sans sudo
   };
   services.fstrim = {
     enable = true;

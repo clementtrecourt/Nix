@@ -131,6 +131,20 @@ run("E", "kitty -e yazi")
 bind("Space", verre("launcher"))
 bind("A", verre("launcher"))
 bind("V", verre("clipboard"))
+bind("Tab", verre("overview"))
+bind("M", verre("mode"))
+-- La fenêtre active fond dans le cadre ; Maj fait revenir la dernière.
+bind("D", verre("sink"))
+bind("SHIFT + D", verre("surface"))
+bind("Z", verre("rewind"))
+bind("slash", verre("guide"))
+-- Alt+Tab : tape rapide = fenêtre précédente ; Alt maintenu = choisir. Relâcher Alt valide,
+-- sans priver l'application de la touche.
+hl.bind("ALT + Tab", verre("switchNext"))
+hl.bind("ALT + SHIFT + Tab", verre("switchPrev"))
+hl.bind("ALT + Alt_L", verre("switchEnd"), { release = true, transparent = true, non_consuming = true })
+bind("G", verre("games")) -- en jeu : menu par-dessus la partie
+bind("SHIFT + G", verre("agents"))
 bind("Y", verre("walls"))
 bind("S", verre("settings"))
 bind("comma", verre("settings"))
@@ -216,6 +230,7 @@ bind("equal", dsp.window.resize({ x = 50, y = 0, relative = true }))
 bind("SHIFT + minus", dsp.window.resize({ x = 0, y = -50, relative = true }))
 bind("SHIFT + equal", dsp.window.resize({ x = 0, y = 50, relative = true }))
 bind("mouse:272", dsp.window.drag(), { mouse = true })
+bind("mouse:272", verre("grab"), { non_consuming = true }) -- secouer une fenêtre fait des vagues
 bind("mouse:273", dsp.window.resize(), { mouse = true })
 
 -- Captures Verre : écran figé, survol + clic = fenêtre, glisser = zone, presse-papiers seul ;
