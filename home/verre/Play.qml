@@ -24,6 +24,8 @@ Singleton {
             }
         }
     }
+    function mark(g, key) { if (g) { marker.command = ["python3", tool, "mark", g.id, key]; marker.running = true } }
+    Process { id: marker; onExited: p.refresh() }
     // Missing pictures, fetched once per start of the shell.
     property bool drawn: false
     Process { id: painter; command: ["python3", p.tool, "art"]; stdout: SplitParser { onRead: more.start() } onExited: p.refresh() }
@@ -75,6 +77,8 @@ Singleton {
     signal arrived()
     function mine(w) { return w.a === current.address || (current.class && w.c === current.class) }
     function begin(g, w) {
+        // Learned, to show how far along it is the next time.
+        if (pending) Quickshell.execDetached(["python3", tool, "started", g.id, String(Date.now() - asked)])
         pending = null
         tired.stop()
         current = { game: g, address: w.a, class: /^steam_app_/.test(w.c) ? w.c : "", since: Date.now() }

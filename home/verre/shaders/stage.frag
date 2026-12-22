@@ -13,6 +13,7 @@ layout(std140, binding = 0) uniform buf {
     float reach;
     float soft;      // 0 sharp .. 1 only its colours
     float dim;
+    float aim;       // -1 title on the left, 0 middle, 1 right
 };
 layout(binding = 1) uniform sampler2D source;
 vec3 look(vec2 uv) {
@@ -33,8 +34,8 @@ void main() {
     float y = p.y / full.y, x = abs(p.x / full.x - 0.5) * 2.0;
     col *= mix(1.0, 0.10, smoothstep(0.42, 1.0, y)) * (1.0 - 0.55 * smoothstep(0.24, 0.0, y)) * (1.0 - 0.35 * x * x);
     // Behind the title.
-    vec2 t = (qt_TexCoord0 - vec2(0.5, 0.37)) * vec2(2.4, 4.6);
-    col *= 1.0 - 0.42 * exp(-dot(t, t));
+    vec2 t = (qt_TexCoord0 - vec2(0.5 + 0.255 * aim, 0.38)) * vec2(3.0, 4.4);
+    col *= 1.0 - 0.52 * exp(-dot(t, t));
     col = mix(col, accent.rgb * dot(col, vec3(0.3, 0.59, 0.11)), 0.18) * (1.0 - dim);
     col += rim * 0.10 + vec3(0.6) * exp(-pow((d + 1.5) / 1.5, 2.0)) * smoothstep(1.0, 0.7, open);
     fragColor = vec4(col, 1.0) * clamp(0.5 - d, 0.0, 1.0) * qt_Opacity;

@@ -4,6 +4,8 @@
 list             JSON, most recent first; art is prepared in the background when missing
 art              fetch and size what is missing, print each id as it becomes ready
 played ID SECS   add a session
+started ID MS    how long it took to appear
+mark ID KEY      pin or hide it, or undo that
 
 Reads the stores' own files. The network is asked for missing pictures only: at the address the
 store gives, or, for a game that has none, on Steam under its exact title."""
@@ -13,6 +15,7 @@ import json
 import os
 import re
 import sqlite3
+import statistics
 import subprocess as sp
 import sys
 import time
@@ -280,6 +283,41 @@ def size(source, out, kind):
         raw.unlink(missing_ok=True)
 
 
+QUIET = cache / "quiet.json"
+
+
+def quiet(picture):
+    """Where a title disturbs a scene least: -1 left, 0 middle, 1 right."""
+    small = picture.with_suffix(".ppm")
+    try:
+        sp.run(["vipsthumbnail", picture, "--size", "96x54!", "-o", str(small)], capture_output=True, timeout=20)
+        head, body = re.match(rb"P6\s+(?:#.*\s+)*(\d+)\s+(\d+)\s+255\s", raw := small.read_bytes()), None
+        w, h, body = int(head[1]), int(head[2]), raw[head.end():]
+    except (OSError, TypeError, sp.SubprocessError):
+        return 0
+    finally:
+        small.unlink(missing_ok=True)
+    light = [(body[i] * 3 + body[i + 1] * 6 + body[i + 2]) / 2550 for i in range(0, w * h * 3, 3)]
+
+    def trouble(middle):
+        # Detail makes letters hard to read, and so does brightness; a face has both.
+        spots = [y * w + x for y in range(int(h * .20), int(h * .54)) for x in range(int(w * (middle - .15)), int(w * (middle + .15)))]
+        return statistics.fmean(2.2 * (abs(light[i] - light[i + 1]) + abs(light[i] - light[i + w])) + .55 * light[i] for i in spots)
+    left, middle, right = trouble(.245), trouble(.5), trouble(.755)
+    # The middle is where it belongs: left for a clear gain only.
+    best = min(left, right)
+    return 0 if middle < .06 or best > .66 * middle else -1 if best == left else 1
+
+
+def compose(games):
+    known = load(QUIET, {}) or {}
+    for g in games:
+        hero = prepared(g, "hero")
+        if hero and hero.exists() and hero.name not in known:
+            known[hero.name] = quiet(hero)
+    QUIET.write_text(json.dumps(known))
+
+
 def prepare(g):
     for kind in SIZES:
         out = prepared(g, kind)
@@ -306,14 +344,33 @@ def library():
         # The store keeps count too, when it does; the larger is the more complete.
         g["minutes"] = max(g["minutes"], mine.get("seconds", 0) // 60)
         g["last"] = max(g["last"], mine.get("last", 0))
-    return sorted(borrow(list(games.values())), key=lambda g: (-g["last"], g["name"].casefold()))
+        g["pin"], g["hide"] = bool(mine.get("pin")), bool(mine.get("hide"))
+        g["start"] = int(statistics.median(mine["starts"])) if mine.get("starts") else 0
+        g["week"] = [mine.get("days", {}).get(day, 0) // 60 for day in last_days(7)]
+    return sorted(borrow(list(games.values())), key=lambda g: (not g["pin"], -g["last"], g["name"].casefold()))
+
+
+def last_days(n):
+    """Dates, oldest first."""
+    noon = time.mktime(time.localtime()[:3] + (12, 0, 0, 0, 0, -1))
+    return [time.strftime("%Y-%m-%d", time.localtime(noon - 86400 * back)) for back in range(n - 1, -1, -1)]
+
+
+def remember(game, change):
+    """Edit what is kept about one game."""
+    ours = load(state, {}) or {}
+    change(ours.setdefault(game, {}))
+    state.parent.mkdir(parents=True, exist_ok=True)
+    part = state.with_suffix(".part")
+    part.write_text(json.dumps(ours))
+    os.replace(part, state)
 
 
 def shown(games):
-    out = []
+    out, places = [], load(QUIET, {}) or {}
     for g in games:
         ready = {k: str(p) if (p := prepared(g, k)) and p.exists() else "" for k in SIZES}
-        out.append({k: v for k, v in g.items() if k not in ("art", "spare")} | ready)
+        out.append({k: v for k, v in g.items() if k not in ("art", "spare")} | ready | {"aim": places.get(Path(ready["hero"]).name, 0)})
     return out
 
 
@@ -326,15 +383,19 @@ def main(what="list", *rest):
         with ThreadPoolExecutor(4) as pool:
             for done in pool.map(prepare, library()):
                 print(done, flush=True)
+        compose(library())
     elif what == "played":
-        ours = load(state, {}) or {}
-        mine = ours.setdefault(rest[0], {"seconds": 0})
-        mine["seconds"] += max(0, int(rest[1]))
-        mine["last"] = int(time.time())
-        state.parent.mkdir(parents=True, exist_ok=True)
-        part = state.with_suffix(".part")
-        part.write_text(json.dumps(ours))
-        os.replace(part, state)
+        def add(mine, seconds=max(0, int(rest[1]))):
+            mine["seconds"] = mine.get("seconds", 0) + seconds
+            mine["last"] = int(time.time())
+            today, kept = last_days(1)[0], last_days(60)[0]
+            days = {d: s for d, s in mine.get("days", {}).items() if d >= kept}
+            mine["days"] = days | {today: days.get(today, 0) + seconds}
+        remember(rest[0], add)
+    elif what == "started":
+        remember(rest[0], lambda mine: mine.update(starts=(mine.get("starts", []) + [int(rest[1])])[-5:]))
+    elif what == "mark" and rest[1] in ("pin", "hide"):
+        remember(rest[0], lambda mine: mine.update({rest[1]: not mine.get(rest[1])}))
 
 
 if __name__ == "__main__":

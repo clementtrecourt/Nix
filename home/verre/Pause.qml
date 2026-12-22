@@ -81,6 +81,7 @@ PanelWindow {
                         property vector2d sun: Verre.sun
                         property real tilt: 0
                         property real chosen: 1
+                        property real shine: 0
                         property real has: cover.status === Image.Ready ? 1 : 0
                         fragmentShader: Qt.resolvedUrl("shaders/slab.frag.qsb")
                     }
