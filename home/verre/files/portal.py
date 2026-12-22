@@ -74,14 +74,12 @@ class Closed(ServiceInterface):
         self.gone.set()
 
 
-async def run(*command):
-    p = await asyncio.create_subprocess_exec(*command, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+async def run(*command, patience=8):
+    p = await asyncio.create_subprocess_exec(*command, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
     try:
-        out, _ = await asyncio.wait_for(p.communicate(), 3)
-        return p.returncode, out.decode(errors="replace")
+        await asyncio.wait_for(p.wait(), patience)
     except asyncio.TimeoutError:
         p.kill()
-        return 1, ""
 
 
 async def window(ask, gone):

@@ -12,8 +12,12 @@ case $1 in
         to=$(readlink -f -- "$to")
         [ -d "$to" ] || { on=$to; to=$(dirname "$to"); } ;;
 esac
-# One that no longer answers must not keep the next from opening.
-timeout 2 qs -p "$here" ipc call files $what "$to" "$on" >/dev/null 2>&1 && exit
+timeout 1.5 qs -p "$here" ipc call files $what "$to" "$on" >/dev/null 2>&1
+case $? in
+    0) exit ;;
+    # There, but it no longer answers: its windows are dead, and it must not keep the next from opening.
+    124) for p in $(pgrep -f "quickshell -p $here( --daemonize)?\$"); do tr '\0' '\n' < /proc/$p/environ 2>/dev/null | grep -qx "HOME=$HOME" && kill -9 "$p"; done ;;
+esac
 # A crash here costs a window, not a dialog box.
 export QS_DISABLE_CRASH_HANDLER=1
 VERRE_FILES="$what
