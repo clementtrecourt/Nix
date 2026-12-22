@@ -91,7 +91,7 @@ Item {
             onPathChanged: look()
             Component.onCompleted: look()
             Connections { target: Hands; function onPeeked(p) { if (p === ball.path) ball.look() } }
-            Image { id: pic; visible: false; asynchronous: true; mipmap: true; source: ball.info?.thumb || ball.info?.inside?.[0] ? Hands.url(ball.info.thumb || ball.info.inside[0]) : ""; sourceSize.width: 512; fillMode: Image.PreserveAspectCrop; width: 256; height: 256 }
+            Image { id: pic; visible: false; asynchronous: true; mipmap: true; cache: false; source: ball.info?.thumb || ball.info?.inside?.[0] ? Hands.url(ball.info.thumb || ball.info.inside[0]) : ""; sourceSize.width: 512; fillMode: Image.PreserveAspectCrop; width: 256; height: 256 }
             ShaderEffectSource { id: skin; sourceItem: pic.status === Image.Ready ? pic : null; live: false; mipmap: true; visible: false; onSourceItemChanged: scheduleUpdate() }
             ShaderEffect {
                 anchors.fill: parent

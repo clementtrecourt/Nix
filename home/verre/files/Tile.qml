@@ -21,7 +21,7 @@ Item {
         id: pic
         visible: false
         source: t.info?.thumb ? Hands.url(t.info.thumb) : ""
-        asynchronous: true; mipmap: true
+        asynchronous: true; mipmap: true; cache: false
     }
     readonly property bool shows: pic.status === Image.Ready && !item?.dir
     readonly property real ratio: shows ? pic.implicitWidth / Math.max(1, pic.implicitHeight) : 0
@@ -76,7 +76,7 @@ Item {
                 y: parent.height * (.11 - .10 * t.heat - (index === 1 ? .05 : 0))
                 rotation: n > 1 ? (index - (n - 1) / 2) * (5 + 3 * t.heat) : 0
                 Behavior on y { NumberAnimation { duration: Verre.ms(360); easing.type: Easing.OutBack } }
-                property var source: Image { source: Hands.url(modelData); visible: false; asynchronous: true; mipmap: true; sourceSize.width: 256 }
+                property var source: Image { source: Hands.url(modelData); visible: false; asynchronous: true; mipmap: true; cache: false; sourceSize.width: 256 }
                 property color accent: Verre.accent
                 property size full: Qt.size(width, height)
                 property vector2d sun: Verre.sun

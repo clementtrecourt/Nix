@@ -70,7 +70,7 @@ Item {
     }
     Behavior on place { enabled: m.stage === "pouring" && m.begun; PropertyAnimation { duration: 170; easing.type: Easing.OutCubic } }
     // A picture that never comes must not hold the window back.
-    Timer { id: patience; interval: m.stage === "pouring" ? 90 : 260; onTriggered: m.begin() }
+    Timer { id: patience; interval: m.stage === "pouring" ? 16 : 260; onTriggered: m.begin() }
     property bool begun: false
     function begin() {
         if (begun || !stage) return
@@ -85,7 +85,7 @@ Item {
         } else if (stage === "pouring") {
             Verre.sound("pour")
             Sea.splash(to.x + panel.modelData.x, to.y + panel.modelData.y, 7, true)
-            move.from = 1; move.to = 0; glide(620, [.25, .1, .1, 1, 1, 1])
+            move.from = 1; move.to = 0; glide(330, [.3, .3, .15, 1, 1, 1])
             move.restart()
         } else {
             // Where will the layout put it? Tried and undone within one compositor step, so
@@ -125,7 +125,9 @@ Item {
                 Sea.splash(m.to.x + m.panel.modelData.x, m.to.y + m.panel.modelData.y, 11, true)
                 m.done()
             } else if (m.stage === "pouring") {
-                jelly.restart()
+                // The window takes over at once: any longer and one waits for an animation.
+                Sea.seen(who)
+                jelly.restart(); fade.restart()
             } else {
                 // The window arrives under its picture, which then fades.
                 Quickshell.execDetached(["hyprctl", "eval", 'hl.dispatch(hl.dsp.window.move({ window = "address:' + who + '", workspace = ' + m.desk + ', follow = false })); hl.dispatch(hl.dsp.focus({ window = "address:' + who + '" }))'])
@@ -137,27 +139,35 @@ Item {
     property real squash: 0
     SequentialAnimation {
         id: jelly
-        NumberAnimation { target: m; property: "squash"; to: 1; duration: Math.min(110, Verre.ms(90)); easing.type: Easing.OutQuad }
-        NumberAnimation { target: m; property: "squash"; to: 0; duration: Math.min(360, Verre.ms(300)); easing.type: Easing.OutBack; easing.overshoot: 2.6 }
-        ScriptAction { script: { Sea.seen(m.key.slice(4)); fade.restart() } }
+        NumberAnimation { target: m; property: "squash"; to: 1; duration: Math.min(70, Verre.ms(60)); easing.type: Easing.OutQuad }
+        NumberAnimation { target: m; property: "squash"; to: 0; duration: Math.min(200, Verre.ms(170)); easing.type: Easing.OutBack; easing.overshoot: 2.6 }
     }
     SequentialAnimation {
         id: fade
-        PauseAnimation { duration: m.stage === "pouring" ? 60 : 240 }
-        NumberAnimation { target: shape; property: "opacity"; to: 0; duration: 180; easing.type: Easing.InOutQuad }
+        PauseAnimation { duration: m.stage === "pouring" ? 40 : 240 }
+        NumberAnimation { target: shape; property: "opacity"; to: 0; duration: m.stage === "pouring" ? 130 : 180; easing.type: Easing.InOutQuad }
         ScriptAction { script: { Sea.pending = Object.assign({}, Sea.pending, { [m.key]: false }); m.done() } }
     }
-    function done() { stage = ""; begun = false; subject = null; t = 0; squash = 0; shape.opacity = 1 }
+    function done() { stage = ""; turn = 0; blank = false; begun = false; subject = null; t = 0; squash = 0; shape.opacity = 1 }
 
-    ScreencopyView {
-        id: view
+    // Two pictures taking turns. While it pours the program is still drawing its first frames, and
+    // one view kept live only fills in what changed since, on top of nothing: each is taken anew,
+    // whole, and shown once it is there.
+    property int turn: 0
+    property bool blank: false
+    component Shot: ScreencopyView {
+        property bool on: false
         width: Math.max(1, m.place.width); height: Math.max(1, m.place.height)
-        captureSource: m.stage ? m.subject?.wayland ?? null : null
-        live: m.stage === "pouring"      // it is still drawing its first frames
-        onHasContentChanged: if (hasContent && m.stage) m.begin()
-        visible: false
+        captureSource: m.stage && on ? m.subject?.wayland ?? null : null
+        live: false; visible: false
     }
-    ShaderEffectSource { id: picture; sourceItem: m.stage ? view : null; live: true; mipmap: true; visible: false; width: 1; height: 1 }
+    Shot { id: view; on: m.turn === 0 || !m.blank; onHasContentChanged: if (hasContent && m.stage) { if (m.begun) m.turn = 0; else m.begin() } }
+    Shot { id: second; on: m.stage === "pouring" && m.begun && (m.turn === 1 || !m.blank); onHasContentChanged: if (hasContent && m.stage === "pouring") m.turn = 1 }
+    Timer { interval: 60; repeat: true; running: m.stage === "pouring" && m.begun && !fade.running; onTriggered: { m.blank = true; m.blank = false } }
+    // Not cached: two screens sharing one texture take the whole shell down.
+    Image { id: light; visible: false; width: 400; height: 225; asynchronous: true; cache: false; fillMode: Image.PreserveAspectCrop; source: Verre.cfg.wallpaperThumb ? "file://" + Verre.cfg.wallpaperThumb : "" }
+    ShaderEffectSource { id: wall; sourceItem: light; live: false; mipmap: true; visible: false; Connections { target: light; function onStatusChanged() { wall.scheduleUpdate() } } }
+    ShaderEffectSource { id: picture; sourceItem: !m.stage ? null : m.turn ? second : view; live: true; mipmap: true; visible: false; width: 1; height: 1 }
     ShaderEffect {
         id: shape
         anchors.fill: parent
@@ -170,6 +180,9 @@ Item {
         property point to: m.to
         property real t: m.t
         property real squash: m.squash
+        property var behind: wall
+        property real glass: m.stage === "pouring" ? 1 : 0
+        property size full: Qt.size(m.width, m.height)
         property real side: ["top", "bottom", "left", "right"].indexOf(m.side)
         vertexShader: Qt.resolvedUrl("shaders/melt.vert.qsb")
         fragmentShader: Qt.resolvedUrl("shaders/melt.frag.qsb")

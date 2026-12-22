@@ -26,7 +26,7 @@ Item {
                 id: big
                 visible: false
                 source: l.fits && l.facts.picture ? Hands.url(l.facts.picture) : ""
-                asynchronous: true; mipmap: true
+                asynchronous: true; mipmap: true; cache: false
             }
             ShaderEffect {
                 visible: big.status === Image.Ready
