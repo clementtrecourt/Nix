@@ -56,7 +56,7 @@ hl.config({
     },
     cursor = { hide_on_key_press = true, inactive_timeout = 3 },
     binds = { workspace_back_and_forth = true },
-    misc = { disable_hyprland_logo = true, force_default_wallpaper = 0 },
+    misc = { disable_hyprland_logo = true, force_default_wallpaper = 0, allow_session_lock_restore = true },
 })
 
 local configHome = os.getenv("XDG_CONFIG_HOME") or os.getenv("HOME") .. "/.config"
@@ -257,7 +257,7 @@ for key, action in pairs({
 end
 
 hl.on("hyprland.start", function()
-    hl.exec_cmd("qs -c verre")
+    hl.exec_cmd("sh ~/.config/quickshell/verre/control/keep.sh") -- le relance s'il meurt : il tient le verrou
     if nested then return end
     hl.exec_cmd("zen-beta", { workspace = "1 silent" })
     hl.exec_cmd("helium", { workspace = "special:browser silent" })

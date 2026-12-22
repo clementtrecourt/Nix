@@ -268,15 +268,23 @@ def main(cmd, *args):
     elif cmd == "screens":
         screens(re.fullmatch(r"\d+x\d+", args[0])[0])
     elif cmd == "greeter":
-        place = Path("/var/lib/verre-greeter")
+        place = Path(os.environ.get("VERRE_LOOK") or "/var/lib/verre-greeter")
         if not os.access(place, os.W_OK):
             return
         picture = Path(args[0])
         copy = resized([picture], cache / "greeter", "2560x1440", "centre", 88)[picture]
         look = json.loads(args[1])
-        for name, data in (("wall.jpg", (copy if copy.exists() else picture).read_bytes()), ("look.json", json.dumps(look).encode())):
-            save(place / name, data)
-            (place / name).chmod(0o644)     # the login user reads it
+        files = {"wall.jpg": (copy if copy.exists() else picture).read_bytes(), "look.json": json.dumps(look).encode()}
+        # A font installed for the owner alone is out of the login user's reach.
+        font, _, family = sp.run(["fc-match", "-f", "%{file}|%{family}", look["face"]], capture_output=True, text=True).stdout.partition("|")
+        if look["face"] in family.split(",") and Path(font).stat().st_size < 30e6:
+            files["face.font"] = Path(font).read_bytes()
+        else:
+            (place / "face.font").unlink(missing_ok=True)
+        for name, data in files.items():
+            if not (place / name).exists() or (place / name).read_bytes() != data:
+                save(place / name, data)
+                (place / name).chmod(0o644)     # the login user reads it
     elif cmd == "still":
         # Screen-sized copy of one picture: read whole in the lock's first frame.
         path, size = Path(args[0]), re.fullmatch(r"\d+x\d+", args[1])[0]

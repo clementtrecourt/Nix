@@ -11,6 +11,13 @@ Item {
     required property var lock
     property real enter: 1   // 0 desktop -> 1 closed
     property real leave: 0   // 0 closed -> 1 desktop
+    // For the login screen, where nothing was there before: the digits fill, the picture lives.
+    property real pour: 1
+    property real glint: -2000
+    property real zoom: 0
+    property vector2d drift: Qt.vector2d(0, 0)
+    property string greeting: ""
+    property string refusal: "Wrong password"
     anchors.fill: parent
 
     function at(v, a, b) { return Math.max(0, Math.min(1, (v - a) / (b - a))) }
@@ -21,7 +28,7 @@ Item {
     // Everything that is not glass comes last and goes first.
     property bool settled: false
     Timer { running: true; interval: 300; onTriggered: f.settled = true }
-    readonly property real calm: smooth(enter, .72, 1) * (1 - smooth(leave, 0, .22))
+    readonly property real calm: smooth(enter, .72, 1) * smooth(pour, .5, 1) * (1 - smooth(leave, 0, .22))
 
     Connections { target: f.Window.window; function onFrameSwapped() { f.lock.painted() } }
 
@@ -132,6 +139,11 @@ Item {
         // A wrong password shakes the whole clock; a drop landing or the closing give it weight.
         property real shake: f.nod
         property real swell: 1 + .16 * Math.sin(Math.PI * f.at(f.enter, .80, 1)) * (f.enter < 1 ? 1 : 0) + f.beat
+        property real pour: f.pour
+        property real glint: f.glint
+        property real wave: f.wave
+        property real zoom: f.zoom
+        property vector2d drift: f.drift
         fragmentShader: Qt.resolvedUrl("shaders/lock.frag.qsb")
     }
     // The glass must never be needed to unlock: without it, the time in plain text.
@@ -143,10 +155,12 @@ Item {
 
     property real nod: 0
     property real beat: 0
+    property real wave: 0
+    NumberAnimation { id: rippling; target: f; property: "wave"; from: 0; to: 1; duration: Verre.ms(900); easing.type: Easing.OutQuad }
     Connections {
         target: f.lock
         function onPhaseChanged() { if (f.lock.phase === "wrong") no.restart() }
-        function onCountChanged() { if (f.lock.count) tap.restart() }
+        function onCountChanged() { if (f.lock.count && f.lock.phase === "idle") { tap.restart(); rippling.restart() } }
     }
     SequentialAnimation {
         id: no
@@ -169,18 +183,25 @@ Item {
     }
     // What to do, or what went wrong. In the place of the drops when there are none.
     Text {
+        id: hint
         readonly property bool alone: f.lock.count === 0
-        readonly property string say: f.lock.phase === "wrong" ? "Wrong password" : f.lock.caps ? "Caps Lock is on" : alone && f.lock.phase === "idle" ? "Type your password" : ""
-        property string last: ""
-        onSayChanged: if (say) last = say
+        readonly property string say: f.lock.phase === "wrong" ? f.refusal : f.lock.caps ? "Caps Lock is on" : alone && f.lock.phase === "idle" ? f.greeting || "Type your password" : ""
+        property real show: 1
+        function put() { text = say; color = f.lock.phase === "wrong" ? "#ff8a80" : f.lock.caps ? Verre.accent : f.greeting ? Verre.ink : Verre.mute }
+        Component.onCompleted: put()
+        onSayChanged: if (f.settled) swap.restart(); else put()
+        // One sentence leaves before the next one comes.
+        SequentialAnimation {
+            id: swap
+            NumberAnimation { target: hint; property: "show"; to: 0; duration: Verre.ms(140) }
+            ScriptAction { script: if (hint.say) hint.put() }
+            NumberAnimation { target: hint; property: "show"; to: hint.say ? 1 : 0; duration: Verre.ms(240) }
+        }
         anchors.horizontalCenter: parent.horizontalCenter
         y: f.row - height / 2 + (alone && !f.lock.spill ? 0 : 46 * f.unit)
         Behavior on y { enabled: f.settled; NumberAnimation { duration: Verre.ms(300); easing.type: Easing.OutCubic } }
-        text: last
-        opacity: say ? f.calm : 0
-        Behavior on opacity { enabled: f.calm === 1; NumberAnimation { duration: Verre.ms(200) } }
-        color: f.lock.phase === "wrong" ? "#ff8a80" : f.lock.caps ? Verre.accent : Verre.mute
-        font.family: Verre.face; font.pixelSize: 17 * f.unit
+        opacity: f.calm * show
+        font.family: Verre.face; font.pixelSize: 19 * f.unit
     }
 
     // What goes on meanwhile. Counts only: what the messages say stays behind the lock.

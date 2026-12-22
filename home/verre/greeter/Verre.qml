@@ -12,6 +12,8 @@ Singleton {
         path: s.look + "/look.json"; blockLoading: true; printErrors: false
         JsonAdapter { id: data; property string accent: "#c8b8e8"; property string face: "Rubik"; property real speed: 1 }
     }
+    // The font's own file: the login user sees none of the fonts installed for the owner.
+    FontLoader { id: own; source: "file://" + s.look + "/face.font" }
     readonly property QtObject cfg: QtObject {
         readonly property string wallpaper: s.look + "/wall.jpg"
         readonly property string wallpaperThumb: ""
@@ -23,7 +25,7 @@ Singleton {
     readonly property color raised: "#0e0e0e"
     readonly property color ink: "#fffaf2"
     readonly property color mute: "#8c8781"
-    readonly property string face: data.face
+    readonly property string face: own.status === FontLoader.Ready ? own.name : data.face
     readonly property string icons: "Material Symbols Rounded"
     readonly property var spatial: [0.38, 1.21, 0.22, 1, 1, 1]
     function ms(n) { return Math.round(n / Math.max(.25, data.speed)) }

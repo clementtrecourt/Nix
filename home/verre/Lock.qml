@@ -9,8 +9,11 @@ import Quickshell.Services.Pam
 // that moves live here, so every screen and both kinds of window show the same thing.
 Scope {
     id: l
-    property bool locked: false
-    Component.onCompleted: lockFile.setText("0\n")
+    // Survives a reload of the shell: one that forgot it opened the session without a password.
+    // Above the WlSessionLock, which reads it when it takes over from the previous one.
+    PersistentProperties { id: kept; reloadableId: "lock"; property bool locked: false; onReloaded: if (locked) l.enter = 1 }
+    property alias locked: kept.locked
+    Component.onCompleted: lockFile.setText(locked ? "1\n" : "0\n")
     FileView { id: lockFile; path: Quickshell.env("XDG_RUNTIME_DIR") + "/verre-locked"; printErrors: false }
     property string typed: ""
     property string phase: "idle"   // idle | closing | checking | wrong | opening
@@ -85,14 +88,24 @@ Scope {
         stdout: StdioCollector { onStreamFinished: if (text.trim()) l.picture = text.trim() }
     }
 
+    // Started, or reloaded, over a session that is already locked: whoever held the lock is gone,
+    // and nobody could type a password until this takes it back.
+    Process {
+        running: true
+        command: ["hyprctl", "locked"]
+        stdout: SplitParser { onRead: line => { if (line.trim() === "true") l.lock(true, "taken back") } }
+    }
+
     // First start since the machine came up: the login screen ended on the time, so the desktop
     // opens out of it.
     function welcome() {
         if (locked || phase !== "idle") return
         held = 0; enter = 1; leave = 0
         phase = "opening"
+        hold = 500          // the desktop is still putting itself together
         opening.restart()
     }
+    property int hold: 90
     Process {
         running: true
         command: ["sh", "-c", 'f="$XDG_RUNTIME_DIR/verre-greeted"; [ -e "$f" ] || { : > "$f"; [ -e /var/lib/verre-greeter/look.json ] && echo first; }']
@@ -114,10 +127,10 @@ Scope {
         id: opening
         // The overlay maps under the lock with the same picture first, so dropping the lock
         // shows no change.
-        PauseAnimation { duration: 90 }
+        PauseAnimation { duration: l.hold }
         ScriptAction { script: l.locked = false }
         NumberAnimation { target: l; property: "leave"; from: 0; to: 1; duration: l.openingTime }
-        ScriptAction { script: { l.phase = "idle"; l.enter = 0; l.leave = 0 } }
+        ScriptAction { script: { l.phase = "idle"; l.enter = 0; l.leave = 0; l.hold = 90 } }
     }
 
     // Animations only advance while a window draws frames. If none comes, the lock must
@@ -129,8 +142,8 @@ Scope {
     }
     Timer {
         running: l.phase === "opening"
-        interval: openingTime + 800
-        onTriggered: { opening.stop(); l.locked = false; l.phase = "idle"; l.enter = 0; l.leave = 0 }
+        interval: openingTime + hold + 800
+        onTriggered: { opening.stop(); l.locked = false; l.phase = "idle"; l.enter = 0; l.leave = 0; l.hold = 90 }
     }
 
     PamContext {

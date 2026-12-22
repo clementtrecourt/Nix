@@ -33,6 +33,11 @@ layout(std140, binding = 0) uniform buf {
     float veil;      // opacity of the black
     float shake;
     float swell;     // weight of the digits
+    float pour;      // 0 nothing .. 1 the digits have filled, from the colon outwards
+    float glint;     // where a band of light crosses the clock, drawing units
+    float wave;      // a drop has just left: 0 .. 1 the ripple it sends through the digits
+    float zoom;      // how much closer the picture is than the desktop's
+    vec2 drift;      // and how far it has slid
 };
 layout(binding = 1) uniform sampler2D wall;
 
@@ -90,12 +95,16 @@ void main() {
     vec2 p = qt_TexCoord0 * full;
     vec2 q = (p - centre - vec2(shake, 0.0)) / unit;
     float clock;
+    float filled = clamp(pour * 1.7 - 0.7 * min(1.0, abs(q.x) / 520.0), 0.0, 1.0);
     if (abs(q.x) > 620.0 || abs(q.y) > 300.0) clock = box(q, vec2(440.0, H + T), 60.0);
     else {
         clock = min(length(q - vec2(colon, -52.0)), length(q - vec2(colon, 52.0))) - 3.0;
         clock = min(clock, min(figure(q - vec2(slots.x, 0.0), old.x, now.x, morph.x), figure(q - vec2(slots.y, 0.0), old.y, now.y, morph.y)));
         clock = min(clock, min(figure(q - vec2(slots.z, 0.0), old.z, now.z, morph.z), figure(q - vec2(slots.w, 0.0), old.w, now.w, morph.w)));
-        clock -= T * swell;
+        // They swell from a hairline and settle, still rippling while they fill.
+        float weight = filled >= 1.0 ? 1.0 : 1.0 - exp(-5.5 * filled) * cos(8.0 * filled);
+        clock -= T * swell * weight - 5.0 * (1.0 - filled);
+        if (filled < 1.0) clock += 5.0 * filled * (1.0 - filled) * (sin(q.y * 0.045 + pour * 16.0) + sin(q.x * 0.05 - pour * 13.0));
     }
     clock *= unit;
 
@@ -121,19 +130,29 @@ void main() {
     n /= max(length(n), 0.0001);
     // The rim bends the picture, like the side of a lens.
     float rim = exp(min(0.0, d) / (9.0 * unit));
-    vec2 uv = clamp((p - n * rim * 24.0 * unit) / full, 0.001, 0.999);
+    vec2 from = q - vec2(0.0, H + T);
+    float reach = length(from), ripple = wave > 0.0 && wave < 1.0 ? (1.0 - wave) * exp(-pow((reach - wave * 760.0) / 70.0, 2.0)) : 0.0;
+    vec2 uv = (p - (n * rim * 24.0 + from / max(reach, 1.0) * ripple * 34.0) * unit) / full;
+    uv = clamp(0.5 + (uv - 0.5) * (1.0 - zoom) + drift, 0.001, 0.999);
     vec3 pic = texture(wall, uv).rgb;
     float light = dot(pic, vec3(0.30, 0.59, 0.11));
-    // A dark wallpaper must not hide the time.
-    pic = mix(pic * 1.12, accent.rgb, 0.80 * clamp((0.60 - light) / 0.60, 0.0, 1.0));
+    // A dark wallpaper must not hide the time: it is drawn in the accent, its own light kept.
+    float shape = smoothstep(0.0, 0.45, dot(textureLod(wall, uv, 2.5).rgb, vec3(0.30, 0.59, 0.11)));
+    vec3 lifted = mix(accent.rgb * 0.84, mix(accent.rgb, vec3(1.0), 0.55), shape);
+    pic = mix(pic * 1.12, lifted, 0.90 * clamp((0.60 - light) / 0.60, 0.0, 1.0));
     pic = mix(pic, tint.rgb, 0.85 * smoothstep(1.5, -1.0, near));
     float lit = max(0.0, dot(n, sun)), under = max(0.0, dot(n, -sun));
     float lip = exp(-pow((d + 1.6) / 1.2, 2.0));
     pic *= 1.0 - 0.30 * rim * lit;
     pic += lip * (0.20 + 0.75 * lit + 0.25 * under);
+    float band = exp(-pow((q.x + q.y * 0.38 - glint) / 58.0, 2.0));
+    pic += band * (0.26 + 0.5 * rim) + ripple * 0.30;
     // Its light falls on the black around it.
     vec3 halo = textureLod(wall, p / full, 7.0).rgb * 0.6 + accent.rgb * 0.4;
-    vec3 dark = halo * 0.20 * exp(-max(0.0, shut) / (46.0 * unit)) * lens * (1.0 - smoothstep(0.0, 0.3, open));
+    vec3 dark = halo * (0.20 + 0.22 * band) * smoothstep(0.0, 0.6, pour) * (exp(-max(0.0, shut) / (46.0 * unit)) + 0.26 * exp(-dot(q / vec2(680.0, 380.0), q / vec2(680.0, 380.0)))) * lens * (1.0 - smoothstep(0.0, 0.3, open));
+
+    // So faint a slope shows its steps without grain.
+    dark = max(vec3(0.0), dark + (hash(dot(floor(p), vec2(0.071, 0.113))) - 0.5) / 255.0 * step(0.002, dark.r + dark.g + dark.b));
 
     float line = lip * (1.0 - lens) * 0.7 * smoothstep(1.0, 0.92, open);
     vec4 glass = vec4(pic, 1.0) * lens + vec4(mix(accent.rgb, vec3(1.0), 0.5), 1.0) * line;

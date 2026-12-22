@@ -25,7 +25,7 @@
     hl.config({
       input = { kb_layout = "${xkb.layout}", kb_variant = "${xkb.variant}" },
       animations = { enabled = false },
-      misc = { disable_hyprland_logo = true, disable_splash_rendering = true, disable_watchdog_warning = true, force_default_wallpaper = 0, background_color = "rgb(000000)" },
+      misc = { disable_hyprland_logo = true, disable_splash_rendering = true, disable_watchdog_warning = true, force_default_wallpaper = 0, background_color = "rgb(000000)", key_press_enables_dpms = true, mouse_move_enables_dpms = true },
       ecosystem = { no_update_news = true, no_donation_nag = true },
       cursor = { inactive_timeout = 1 },
     })
@@ -39,9 +39,10 @@
     export HOME=$VERRE_NOTES/home XDG_CACHE_HOME=$VERRE_NOTES/home/.cache XDG_CONFIG_HOME=$VERRE_NOTES/home/.config XDG_DATA_HOME=$VERRE_NOTES/home/.local/share
     ${pkgs.coreutils}/bin/mkdir -p "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME/fonts"
     ${lib.concatMapStringsSep "\n    " (f: ''${pkgs.coreutils}/bin/ln -s ${f}/share/fonts "$XDG_DATA_HOME/fonts/"$(${pkgs.coreutils}/bin/basename ${f})'') cfg.fonts}
-    export PATH=${lib.makeBinPath [config.programs.hyprland.package pkgs.coreutils pkgs.bash]}:$PATH
+    export PATH=${lib.makeBinPath [config.programs.hyprland.package config.systemd.package pkgs.coreutils pkgs.bash]}:$PATH
     export XKB_CONFIG_ROOT=${xkb.dir}
     export VERRE_USER=${lib.escapeShellArg cfg.user} VERRE_SESSION=${lib.escapeShellArg cfg.session}
+    export VERRE_NAME=${lib.escapeShellArg cfg.name} VERRE_KEYS=${lib.escapeShellArg cfg.keyboard} VERRE_DARK=${toString cfg.screensOff}
 
     Hyprland -c ${hypr} > "$VERRE_NOTES/hyprland.log" 2>&1 &
     screen=$!
@@ -64,6 +65,23 @@ in {
       type = lib.types.str;
       description = "Who logs in; the screen only asks for the password.";
     };
+    name = lib.mkOption {
+      type = lib.types.str;
+      default = lib.toSentenceCase cfg.user;
+      defaultText = "the user, capitalised";
+      description = "What the screen calls them.";
+    };
+    keyboard = lib.mkOption {
+      type = lib.types.str;
+      default = xkb.layout + lib.optionalString (xkb.variant != "") " (${xkb.variant})";
+      defaultText = "layout of services.xserver.xkb";
+      description = "Name of the keyboard layout, shown in a corner.";
+    };
+    screensOff = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 300;
+      description = "Seconds without anyone before the screens go off.";
+    };
     session = lib.mkOption {
       type = lib.types.str;
       default = "${lib.getExe pkgs.uwsm} start -e -D Hyprland hyprland.desktop";
@@ -82,7 +100,7 @@ in {
     fonts = lib.mkOption {
       type = lib.types.listOf lib.types.package;
       default = [pkgs.rubik pkgs.material-symbols];
-      description = "Fonts of the screen; the login user sees none of the owner's.";
+      description = "Fonts of the screen until the session has left its own there.";
     };
   };
 
@@ -91,7 +109,7 @@ in {
       enable = true;
       settings.default_session.command = "${start}";
     };
-    # Written by the session itself (Theme.qml): a colour, a font name and a picture.
+    # Written by the session itself (Theme.qml): a colour, a font and a picture.
     systemd.tmpfiles.rules = ["d /var/lib/verre-greeter 0755 ${cfg.user} users -"];
   };
 }
