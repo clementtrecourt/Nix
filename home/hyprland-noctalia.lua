@@ -127,7 +127,8 @@ end
 
 run("T", "kitty")
 run("Return", "kitty")
-run("E", "kitty -e yazi")
+run("E", "files")
+run("CTRL + E", "kitty -e yazi")
 bind("Space", verre("launcher"))
 bind("A", verre("launcher"))
 bind("V", verre("clipboard"))

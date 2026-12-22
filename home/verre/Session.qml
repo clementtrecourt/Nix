@@ -15,7 +15,7 @@ Scope {
     // controller was last used, the idle timers do not exist; they start over from zero after.
     readonly property var games: /^(steam_app_.*|gamescope|.*\.exe|wine.*|minecraft.*|eden|yuzu|ryujinx|mgba|.*mgba.*|retroarch|.*retroarch.*|dolphin-emu|pcsx2.*|rpcs3)$/i
     // A full-screen window of any other program is taken for a game, except these.
-    readonly property var desktopApps: /(kitty|zed|zen|helium|brave|chrome|firefox|t3code|teams|spotify|yazi|anydesk)/i
+    readonly property var desktopApps: /(kitty|zed|zen|helium|brave|chrome|firefox|t3code|teams|spotify|yazi|verre-files|anydesk)/i
     readonly property bool gaming: Play.playing || ToplevelManager.toplevels.values.some(t => games.test(t.appId)
         || (t.fullscreen && !desktopApps.test(t.appId)))
         || Hyprland.toplevels.values.some(t => t.lastIpcObject?.contentType === "game")

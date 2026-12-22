@@ -640,7 +640,7 @@ ShellRoot {
             Drawer {
                 id: guideBottom; edge: "bottom"; open: guideTop.open
                 length: g4.wide; depth: g4.tall
-                GuideSide { id: g4; columns: 2; pull: "Pull up: workspaces · corners: music and sound"; rows: [["Super Tab", "Workspaces and windows"], ["Alt Tab", "Switch window"], ["Super D", "Window into the frame"], ["Super ⇧ D", "And out again"], ["Super G", "Games, or the game's menu"], ["Super /", "This"]] }
+                GuideSide { id: g4; columns: 2; pull: "Pull up: workspaces · corners: music and sound"; rows: [["Super Tab", "Workspaces and windows"], ["Alt Tab", "Switch window"], ["Super D", "Window into the frame"], ["Super ⇧ D", "And out again"], ["Super G", "Games, or the game's menu"], ["Super E", "Files"], ["Super T", "Terminal"], ["Super /", "This"]] }
             }
             Rectangle { anchors.fill: parent; z: -1; color: "#000000"; opacity: guideTop.reveal * .55; visible: opacity > 0 }
             Column {

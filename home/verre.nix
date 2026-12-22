@@ -40,8 +40,21 @@ in {
     mpvpaper # fonds animés : vidéos
     linux-wallpaperengine # fonds animés : scènes Wallpaper Engine (licence Steam requise)
     # `verre run make`, `verre progress 40`, `verre timer 25`, `verre mode focus`…
+    # Explorateur de fichiers de Verre (home/verre/files) : `files`, `files ~/Downloads`, Super+E.
+    (writeShellScriptBin "files" ''exec sh ${repo}/files/open.sh "$@"'')
     (writeShellScriptBin "verre" ''exec ${python3}/bin/python3 ${repo}/control/cli.py "$@"'')
   ];
+
+  xdg.desktopEntries.verre-files = {
+    name = "Files";
+    comment = "Browse, find and move files";
+    exec = "files %u";
+    icon = "system-file-manager";
+    categories = ["System" "FileManager"];
+    mimeType = ["inode/directory"];
+    settings.StartupWMClass = "verre-files";
+  };
+  xdg.mimeApps.defaultApplications."inode/directory" = ["verre-files.desktop"];
 
   # Couleurs de kitty tirées du fond d'écran (include absent = ignoré par kitty).
   programs.kitty.extraConfig = lib.mkAfter ''

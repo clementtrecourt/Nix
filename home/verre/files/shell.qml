@@ -1,0 +1,46 @@
+//@ pragma AppId verre-files
+//@ pragma Env QSG_USE_SIMPLE_ANIMATION_DRIVER=1
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Files. A process of its own, so that nothing here can take the shell or the lock down with it.
+// It stays when its last window closes: the next one is there at once. open.sh starts and calls it.
+ShellRoot {
+    id: root
+    property var windows: []
+    property int count: 0
+    function open(path, select) { windows = [...windows, { key: ++count, path: path || Hands.home, select: select || "" }] }
+    Component.onCompleted: { const p = Quickshell.env("VERRE_FILES"); if (p) open(...p.split("\n")) }
+    IpcHandler {
+        target: "files"
+        function open(path: string, select: string): void { root.open(path, select) }
+        function status(): string { return "windows=" + root.windows.length + " " + books.instances.map(w => w.told).join(" | ") }
+        // Windows first: Qt crashes when it exits with a text field in use.
+        function quit(): void { root.windows = []; bye.start() }
+        function press(name: string): void { books.instances[books.instances.length - 1]?.order(name) }
+    }
+    Timer { id: bye; interval: 150; onTriggered: Qt.quit() }
+    Variants {
+        id: books
+        model: root.windows
+        delegate: FloatingWindow {
+            id: win
+            required property var modelData
+            readonly property string told: files.told
+            function order(name) { files.order(name) }
+            title: files.title + " — Files"
+            color: "transparent"
+            implicitWidth: 1180; implicitHeight: 760
+            minimumSize: Qt.size(420, 320)
+            onVisibleChanged: if (!visible) Qt.callLater(() => root.windows = root.windows.filter(w => w.key !== win.modelData.key))
+            Files {
+                id: files
+                key: win.modelData.key
+                start: win.modelData.path; startOn: win.modelData.select
+                onAnother: path => root.open(path)
+                onLeave: win.visible = false
+            }
+        }
+    }
+}
