@@ -23,8 +23,12 @@ Item {
     property var window: null            // Files.qml
     property string windowKey: ""
 
+    // Only what a program asked for: a pattern for names, or folders alone.
+    property var sieve: null
+    property bool dirsOnly: false
     readonly property var rows: {
         const w = words.toLowerCase().split(/\s+/).filter(x => x)
+        const items = dirsOnly || sieve ? f.items.filter(i => i.dir || (!dirsOnly && sieve.test(i.name))) : f.items
         const kept = w.length ? items.filter(i => { const n = i.name.toLowerCase(); return w.every(x => n.includes(x)) }) : items.slice()
         const by = { name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }), time: (a, b) => b.time - a.time, size: (a, b) => b.size - a.size, kind: (a, b) => a.kind.localeCompare(b.kind) }
         const first = by[sort], sign = down ? -1 : 1, start = x => w.length && x.name.toLowerCase().startsWith(w[0]) ? 0 : 1

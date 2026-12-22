@@ -109,6 +109,11 @@ hl.window_rule({
     match = { class = [[(\.blueman-manager-wrapped|org\.pulseaudio\.pavucontrol|xdg-desktop-portal-(gtk|gnome))]] },
     float = true,
 })
+-- Explorateur de Verre ouvert par une autre appli (choisir un fichier) : au milieu, par-dessus.
+hl.window_rule({
+    name = "verre-choose", match = { class = "verre-files", title = ".* — Choose$" },
+    float = true, center = true, size = "1040 700",
+})
 hl.window_rule({
     name = "picture-in-picture", match = { class = "(zen.*|.*firefox)", title = "Picture-in-Picture" },
     float = true, size = "480 270", move = "monitor_w-window_w-32 32",

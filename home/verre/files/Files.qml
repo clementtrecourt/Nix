@@ -11,6 +11,33 @@ Item {
     property string startOn: ""
     signal another(string path)
     signal leave()
+    // ---- a file for another program
+    property var asking: null            // what portal.py wrote: kind, title, filters, name…
+    property string note: ""
+    property bool answered: false
+    property int filter: asking?.filter ?? 0
+    readonly property bool saving: asking?.kind === "save"
+    readonly property var globs: asking?.filters?.[filter]?.globs ?? []
+    readonly property var sieve: !globs.length || globs.includes("*") ? null : new RegExp("^(" + globs.map(g => g.replace(/[.+^${}()|\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")).join("|") + ")$", "i")
+    function reply(paths) { if (answered || !note) return; answered = true; Hands.ask({ do: "answer", note: note, paths: paths, folder: now.path, filter: filter, kind: asking.kind, free: asking.kind === "files" }); if (paths.length) leave() }
+    function giveUp() { reply([]) }
+    function accept() {
+        const here = now.path, at = name => (here === "/" ? "" : here) + "/" + name
+        if (here === "trash:") return
+        if (asking.kind === "files") return reply((asking.names ?? []).map(at))
+        if (saving) {
+            const name = naming.text.trim(), there = now.items.find(i => i.name === name)
+            if (!name || name === "." || name === ".." || name.includes("/")) { naming.input.forceActiveFocus(); return }
+            if (there?.dir) { visit(there.path); return }
+            if (there && !sure.running) { sure.restart(); return }
+            return reply([at(name)])
+        }
+        const some = now.subjects().filter(i => !!i.dir === asking.directory)
+        if (asking.directory) return reply(now.count && some.length ? (asking.multiple ? some : some.slice(0, 1)).map(i => i.path) : [here])
+        if (some.length) reply((asking.multiple ? some : some.slice(0, 1)).map(i => i.path))
+        else if (now.here?.dir) openItem(now.here)
+    }
+    Timer { id: sure; interval: 5000 }
     signal ready()
     anchors.fill: parent
     readonly property var folders: [one, two]
@@ -26,7 +53,7 @@ Item {
     property bool carrying: false
 
     // ---- going somewhere
-    Component.onCompleted: { visit(start, { on: startOn }); typed.forceActiveFocus() }
+    Component.onCompleted: { visit(start, { on: startOn }); if (saving) { naming.text = asking.name; naming.input.forceActiveFocus(); const dot = asking.name.lastIndexOf("."); dot > 0 ? naming.input.select(0, dot) : naming.input.selectAll() } else typed.forceActiveFocus() }
     property int asked: 0
     function visit(path, how) {
         how = how ?? {}
@@ -111,12 +138,14 @@ Item {
     function openItem(item) {
         if (!item) return
         if (now.path === "trash:") { looking = true; return }
+        if (asking && !item.dir) { if (saving) { naming.text = item.name; naming.input.forceActiveFocus() } else accept(); return }
         if (item.dir) { const p = now.spot(item.path); visit(item.path, { spot: p }) }
         else { Verre.launch(["xdg-open", item.path], Hands.parent(item.path)); say("Opening " + item.name, "open_in_new") }
     }
     function order(name) {
         const some = now.subjects(), paths = some.map(i => i.path), here = now.path, bin = here === "trash:"
         const one = some.length === 1 ? some[0] : null
+        if (asking && (name === "window" || name === "terminal")) return
         if (name === "open") some.length > 1 ? some.filter(i => !i.dir).slice(0, 12).forEach(openItem) : openItem(one)
         else if (name === "window") another(one?.dir ? one.path : bin ? Hands.home : here)
         else if (name === "terminal") Verre.launch(["kitty", "--directory", one?.dir ? one.path : here])
@@ -135,6 +164,7 @@ Item {
         else if (name === "pin") { Hands.ask({ do: "keep", pin: one?.dir ? one.path : here }, () => Hands.refreshPlaces()) }
         else if (name === "hidden") { hidden = !hidden; refresh() }
         else if (name === "menu") { const p = now.here ? now.spot(now.here.path) : null; menu.show(now.here, p?.x ?? 60, p?.y ?? 60) }
+        else if (name === "accept") { if (asking) accept() }
         else if (name === "look") looking = !looking
         else if (name === "all") now.all()
         else if (name === "up") rise()
@@ -196,7 +226,8 @@ Item {
         if (menu.shown) { if (menu.press(k)) return true; menu.shown = false }
         if (ctrl) {
             const plain = { [Qt.Key_C]: shift ? "path" : "copy", [Qt.Key_X]: "cut", [Qt.Key_V]: "paste", [Qt.Key_Z]: "undo", [Qt.Key_A]: "all", [Qt.Key_N]: shift ? "folder" : "window", [Qt.Key_H]: "hidden", [Qt.Key_T]: "terminal", [Qt.Key_D]: "duplicate", [Qt.Key_P]: "pin", [Qt.Key_1]: "view:tiles", [Qt.Key_2]: "view:list", [Qt.Key_3]: "view:weight" }[k]
-            if (plain) { if (plain !== "window") order(plain); else another(now.path); return true }
+            if (asking && (k === Qt.Key_Return || k === Qt.Key_Enter)) { accept(); return true }
+            if (plain) { if (plain !== "window") order(plain); else if (!asking) another(now.path); return true }
             if (k === Qt.Key_W) { leave(); return true }
             if (k === Qt.Key_L) { typed.text = now.path === "trash:" ? "~/" : now.path === "/" ? "/" : now.path.replace(Hands.home, "~") + "/"; return true }
             if (k === Qt.Key_Plus || k === Qt.Key_Equal || k === Qt.Key_Minus) { now.zoom = Math.max(.6, Math.min(2.4, now.zoom * (k === Qt.Key_Minus ? 1 / 1.15 : 1.15))); return true }
@@ -216,7 +247,7 @@ Item {
         else if (k === Qt.Key_Home) now.go(0, shift)
         else if (k === Qt.Key_End) now.go(now.rows.length - 1, shift)
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) enter()
-        else if (k === Qt.Key_Escape) { if (typed.text) typed.text = ""; else if (now.count) now.picked = ({}); else if (looking) looking = false; else notice.told = false }
+        else if (k === Qt.Key_Escape) { if (typed.text) typed.text = ""; else if (now.count) now.picked = ({}); else if (looking) looking = false; else if (asking) leave(); else notice.told = false }
         else if (k === Qt.Key_Backspace && !typed.text) rise()
         else if (k === Qt.Key_Space && !typed.text) order("look")
         else if (k === Qt.Key_Delete) now.path === "trash:" ? say("Emptied from its menu, all of it at once", "delete") : order("trash")
@@ -237,7 +268,7 @@ Item {
 
     // ---- the glass
     readonly property int rail: 56
-    readonly property int foot: 44
+    readonly property int foot: asking ? 104 : 44
     Item {
         id: stage
         x: w.rail - Verre.frame; width: parent.width - x; height: parent.height - w.foot + Verre.frame
@@ -250,6 +281,7 @@ Item {
                 id: side
                 anchors.fill: parent
                 window: w; windowKey: String(w.key)
+                sieve: w.sieve; dirsOnly: !!w.asking?.directory
                 active: w.now === side
                 enabled: active
                 visible: loaded && (active || w.flowing)
@@ -515,7 +547,7 @@ Item {
     }
     Row {
         id: path
-        x: w.rail + 4; y: parent.height - 36; height: 28; spacing: 2
+        x: w.rail + 4; y: parent.height - w.foot + 8; height: 28; spacing: 2
         readonly property int most: Math.max(1, Math.floor((w.width - w.rail - 330) / 120))
         readonly property var shown: w.way.length > most ? [{ name: "…", path: w.way[w.way.length - most - 1].path }, ...w.way.slice(-most)] : w.way
         Repeater {
@@ -535,7 +567,7 @@ Item {
     }
     Row {
         anchors { right: parent.right; rightMargin: 14 }
-        y: parent.height - 38; height: 32; spacing: 6
+        y: parent.height - w.foot + 6; height: 32; spacing: 6
         readonly property var job: Object.values(Hands.jobs)[0] ?? null
         Text {
             anchors.verticalCenter: parent.verticalCenter; rightPadding: 8
@@ -550,5 +582,58 @@ Item {
             delegate: Pill { required property var modelData; size: 32; icon: modelData[0]; on: w.now.mode === modelData[1]; onClicked: { w.order("view:" + modelData[1]); typed.forceActiveFocus() } }
         }
         Pill { size: 32; icon: "visibility"; on: w.looking; onClicked: { w.order("look"); typed.forceActiveFocus() } }
+    }
+
+    // ---- foot, when another program waits for an answer
+    Item {
+        visible: !!w.asking
+        x: w.rail; width: parent.width - x - 14; y: parent.height - 56; height: 46
+        Row {
+            id: answers
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            spacing: 8
+            Pill { size: 44; text: "Cancel"; onClicked: w.leave() }
+            Pill {
+                size: 44; on: true
+                readonly property var one: w.now.here
+                enabled: !w.asking || w.saving ? naming.text.trim() !== "" : w.asking.kind === "files" || w.asking.directory || (!!one && w.now.rows.length > 0)
+                icon: sure.running ? "warning" : w.saving || w.asking?.kind === "files" ? "save" : w.asking?.directory ? "folder_open" : "check"
+                text: !w.asking ? "" : sure.running ? "Replace it?" : w.asking.accept || (w.saving ? "Save" : w.asking.kind === "files" ? "Save here" : w.asking.directory ? (w.now.count ? "Choose" : "Choose " + Hands.base(w.now.path)) : w.now.count > 1 && w.asking.multiple ? "Open " + w.now.count : "Open")
+                onClicked: w.accept()
+            }
+        }
+        Row {
+            id: sorts
+            anchors { right: answers.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
+            spacing: 6
+            readonly property var some: w.asking?.filters ?? []
+            Pill {
+                visible: parent.some.length > 1; size: 36; icon: "filter_list"
+                text: { const n = parent.some[w.filter]?.name ?? ""; return n.length > 24 ? n.slice(0, 23) + "…" : n }
+                onClicked: w.filter = (w.filter + 1) % parent.some.length
+            }
+        }
+        Field {
+            id: naming
+            visible: w.saving
+            anchors { left: parent.left; right: sorts.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+            icon: "edit"; hint: "Name"
+            input.onTextChanged: sure.stop()
+            input.Keys.onPressed: e => {
+                if (menu.shown || question.open) return
+                if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) w.accept()
+                else if (e.key === Qt.Key_Escape) w.leave()
+                else if (e.key === Qt.Key_Down || e.key === Qt.Key_Up || e.key === Qt.Key_Tab) { typed.forceActiveFocus(); if (e.key !== Qt.Key_Tab) w.pressed(e) }
+                else return
+                e.accepted = true
+            }
+        }
+        Text {
+            visible: !w.saving
+            anchors { left: parent.left; leftMargin: 6; right: sorts.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+            elide: Text.ElideRight; textFormat: Text.PlainText
+            text: w.asking?.title || (w.asking?.directory ? "Choose a folder" : "Choose a file")
+            color: Verre.ink; font.family: Verre.face; font.pixelSize: 16; font.weight: Font.Medium
+        }
     }
 }

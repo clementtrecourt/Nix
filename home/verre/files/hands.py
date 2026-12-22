@@ -758,19 +758,47 @@ def answer(r):
     if do == "unmount":
         said = sp.run(["udisksctl", "unmount", "--no-user-interaction", "-b", r["device"]], capture_output=True, text=True, timeout=60)
         return {"say": "Safe to unplug"} if said.returncode == 0 else {"problem": "Still in use"}
+    # A program's question (portal.py): a folder with ask.json in, "shown" and answer.json out.
+    if do == "question":
+        ask, last = load(Path(r["note"]) / "ask.json", {}), load(state, {}).get("last", {})
+        for folder in (ask.get("folder"), last.get(ask.get("kind")), home / "Downloads", home):
+            if folder and os.path.isdir(folder):
+                return {"ask": ask, "folder": str(folder)}
+    if do == "shown":
+        (Path(r["note"]) / "shown").write_text(str(os.getppid()))
+        return {}
+    if do == "answer":
+        paths = [str(free_name(p)) for p in r["paths"]] if r.get("free") else r["paths"]
+        if paths:
+            remember("last", r["kind"], r["folder"])
+        part = Path(r["note"]) / "part"
+        part.write_text(json.dumps({"paths": paths, "filter": r.get("filter", 0)} if paths else []))
+        os.replace(part, Path(r["note"]) / "answer.json")
+        return {}
     if do == "keep":
-        kept = load(state, {})
         if "view" in r:
-            kept.setdefault("views", {})[r["path"]] = r["view"]
+            remember("views", r["path"], r["view"])
         if "pin" in r:
-            pins = kept.setdefault("pins", [])
-            pins.remove(r["pin"]) if r["pin"] in pins else pins.append(r["pin"])
+            remember("pins", None, r["pin"])
+        return {}
+    raise ValueError("unknown: " + do)
+
+
+keeping = threading.Lock()
+
+
+def remember(what, key, value):
+    with keeping:
+        kept = load(state, {})
+        if key is None:         # a list: in it, or out of it again
+            some = kept.setdefault(what, [])
+            some.remove(value) if value in some else some.append(value)
+        else:
+            kept.setdefault(what, {})[key] = value
         state.parent.mkdir(parents=True, exist_ok=True)
         part = state.with_suffix(".part")
         part.write_text(json.dumps(kept))
         os.replace(part, state)
-        return {}
-    raise ValueError("unknown: " + do)
 
 
 def explain(error):

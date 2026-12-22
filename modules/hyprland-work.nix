@@ -20,6 +20,10 @@
     exec ${lib.getExe hyprshade} "$@"
   '';
 in {
+  # « Ouvrir un fichier » et « Enregistrer sous » de toutes les applis : l'explorateur de Verre
+  # (home/verre/files/portal.py), GTK en secours s'il ne répond pas.
+  imports = [../home/verre/nix/portal.nix];
+
   programs.hyprland = {
     enable = true;
     withUWSM = true;
